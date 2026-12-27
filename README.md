@@ -2,7 +2,7 @@
 
 和白色长毛猫、银虎斑一起跑过晴海小镇、落樱古街和星月港湾。可选择无尽模式或 60 秒挑战。
 
-[在线游玩](https://alobe.github.io/cat-jump/) · [下载离线版](./cat-jump.zip)
+[在线游玩](https://alobe.github.io/cat-jump/) · [下载离线版](https://alobe.github.io/cat-jump/cat-jump.zip)
 
 ## 操作
 
@@ -25,6 +25,12 @@ python3 -m http.server 8000
 
 ## 静态部署
 
-网站入口是 `index.html`。所有脚本、图片、样式和离线包均使用相对路径，无需服务端、数据库或构建工具。GitHub Pages 选择 **Deploy from a branch**，使用 `main` 分支的 `/ (root)` 目录。
+网站入口是 `index.html`。所有脚本、图片、样式和离线包均使用相对路径，无需服务端、数据库或构建工具。GitHub Pages 从 `gh-pages` 分支的根目录发布。
+
+在 `main` 分支完成修改并提交后，运行以下命令同步发布分支。
+
+```sh
+git push origin main main:gh-pages
+```
 
 纪录和解锁进度保存在当前浏览器的本地存储中。不同域名和设备的数据相互独立。
