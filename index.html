@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2f94d8">
+<meta name="description" content="和白色长毛猫、银虎斑一起飞跃海港屋顶，滑过无人机，召唤星鲸，收集金色小鱼。">
+<title>猫咪跳跃 · 海港跑酷</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Ccircle fill='%23ffb22f' cx='24' cy='24' r='23'/%3E%3Cg fill='%23fff'%3E%3Cellipse cx='24' cy='31' rx='12' ry='9'/%3E%3Ccircle cx='10' cy='20' r='4'/%3E%3Ccircle cx='19' cy='13' r='4'/%3E%3Ccircle cx='29' cy='13' r='4'/%3E%3Ccircle cx='38' cy='20' r='4'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg class="defs" width="0" height="0" aria-hidden="true"><defs>
+<image id="sheet-icons" width="1254" height="1254"/>
+<image id="sheet-pals" width="2172" height="724"/>
+<symbol id="i-paw" viewBox="0 0 32 32"><g fill="currentColor" stroke="none"><ellipse cx="4.8" cy="13" rx="3.5" ry="4.8" transform="rotate(-25 4.8 13)"/><ellipse cx="12" cy="7" rx="3.6" ry="5.1" transform="rotate(-9 12 7)"/><ellipse cx="21" cy="7" rx="3.6" ry="5.1" transform="rotate(12 21 7)"/><ellipse cx="27.5" cy="13.8" rx="3.5" ry="4.8" transform="rotate(24 27 13)"/><path d="M7 21q4-7 9-7t10 8q4 9-6 7a14 14 0 0 0-8 0q-12 2-5-8"/></g></symbol>
+<symbol id="i-audio" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z" fill="currentColor"/><path d="M16 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
+<symbol id="i-muted" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z" fill="currentColor"/><path d="m16 10 5 5m0-5-5 5"/></symbol>
+<symbol id="i-help" viewBox="0 0 24 24"><path stroke-width="3" d="M7 8c0-6.5 11-6.5 11 0 0 4.2-6 3.3-6 7M12 20v-.1"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path stroke-width="4.6" d="M7 5v14M17 5v14"/></symbol>
+<symbol id="i-full" viewBox="0 0 24 24"><path d="M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5"/></symbol>
+<symbol id="i-exit" viewBox="0 0 24 24"><path d="M9 4v5H3m18 0h-6V4m0 16v-5h6M3 15h6v5"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path stroke-width="3.4" d="m5 5 14 14m0-14L5 19"/></symbol>
+<symbol id="i-tick" viewBox="0 0 24 24"><path stroke-width="3.6" d="m4 12 5 5 11-11"/></symbol>
+<symbol id="i-endless" viewBox="0 0 24 24"><path d="M12 12C3-2-3 21 7 17c4-2 6-9 10-10 9-1 5 18-5 5Z"/></symbol>
+<symbol id="i-time" viewBox="0 0 24 24"><circle cx="12" cy="13.6" r="8.5"/><path d="M10 1.5h4m-2 0V4m6 3 2-2M12 9v5h3"/></symbol>
+<symbol id="i-switch" viewBox="0 0 24 24"><path d="M4 9a8.4 8.4 0 0 1 14-3l2 2V3m0 5h-5m5 7a8.4 8.4 0 0 1-14 3l-2-2v5m0-5h5"/></symbol>
+<symbol id="i-jump" viewBox="0 0 32 32"><path stroke-width="4.5" d="M5 15 16 5l11 10M5 26l11-10 11 10"/></symbol>
+<symbol id="i-slide" viewBox="0 0 32 32"><path stroke-width="4.5" d="m5 6 11 10L27 6M5 17l11 10 11-10"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path stroke-width="3.5" d="M4 12h16M12 4v16"/></symbol>
+<symbol id="i-music" viewBox="0 0 24 24"><path d="M9 17V5l11-2v12M9 9l11-2"/><ellipse cx="6" cy="18" rx="3" ry="2.5" fill="currentColor"/><ellipse cx="17" cy="16" rx="3" ry="2.5" fill="currentColor"/></symbol>
+</defs></svg>
+<div id="game">
+  <canvas id="scene" aria-label="海港屋顶跑酷场景"></canvas>
+  <div id="home" hidden>
+    <header class="bar">
+      <div class="row">
+        <button id="records" class="stat" aria-label="查看纪录"><i data-art="cup"></i><span id="recordVal">0</span></button>
+        <button id="wallet" class="stat" aria-label="小鱼余额，打开补给站"><i data-art="fish"></i><span id="walletVal">0</span><i class="plus" data-icon="plus"></i></button>
+      </div>
+      <div class="row">
+        <button id="homeSound" class="round" data-sound aria-label="声音设置"></button>
+        <button id="help" class="round" aria-label="玩法说明"><i data-icon="help"></i></button>
+        <button class="round" id="full" aria-label="全屏"><i data-icon="full"></i></button>
+      </div>
+    </header>
+    <h1><img id="logo" alt="猫咪跳跃" draggable="false"></h1>
+    <div id="pick" role="group" aria-label="选择猫咪">
+      <button class="cat-choice" id="white" aria-pressed="true">
+        <span class="nameplate"><i data-icon="tick"></i><b>白色长毛猫</b><small>空中三连跳</small></span>
+      </button>
+      <button class="cat-choice" id="silver" aria-pressed="false">
+        <span class="nameplate"><i data-icon="tick"></i><b>银虎斑</b><small>开局带护盾</small></span>
+      </button>
+    </div>
+    <button id="pal" aria-label="选择跟跑伙伴" class="shortcut"><i></i><span>伙伴</span></button>
+    <nav class="launch" aria-label="开始游戏">
+      <button id="mode" aria-label="切换游戏模式"><i id="modeSymbol"></i><b id="modeName">无尽模式</b><i data-icon="switch"></i></button>
+      <div class="startRow">
+        <button id="quests" class="shortcut" aria-label="任务奖励"><i data-art="cup"></i><span>任务</span></button>
+        <button id="start" class="cta"><i data-icon="paw"></i>开始跑酷</button>
+        <button id="shop" class="shortcut" aria-label="补给站"><i data-art="bag"></i><span>补给站</span></button>
+      </div>
+    </nav>
+  </div>
+  <div id="play" hidden>
+    <header class="bar">
+      <div id="stats">
+        <div class="row">
+          <div class="stat score"><i data-art="cup"></i><span id="score">0</span></div>
+          <div class="stat"><i data-art="fish"></i><span id="fish">0</span></div>
+        </div>
+        <div id="distance" class="over">0 米</div>
+        <div id="combo" hidden><b id="multi">×2</b><span id="hits"></span><div><i id="life"></i></div></div>
+      </div>
+      <div class="mid"><div id="zone"></div><div id="timer" hidden></div></div>
+      <div class="row">
+        <button id="playSound" class="round" data-sound aria-label="声音设置"></button>
+        <button id="pause" class="round" aria-label="暂停"><i data-icon="pause"></i></button>
+      </div>
+    </header>
+    <div id="powers">
+      <div id="guard" class="chip" hidden><i data-art="shield"></i><span>护盾</span></div>
+      <div id="magnet" class="chip" hidden><i data-art="magnet"></i><span id="magnetLife"></span></div>
+    </div>
+    <div id="floatText" class="over" aria-live="polite" hidden></div>
+    <div id="tip" hidden></div>
+    <div id="countdown" hidden></div>
+    <div id="controls">
+      <button id="slide" class="action blue" aria-label="滑铲"><i data-icon="slide"></i><b id="slideLabel">滑铲</b><kbd>↓</kbd></button>
+      <button id="boost" aria-label="召唤星鲸">
+        <i data-art="whale"></i>
+        <span class="gauge"><i id="fuel"></i><b id="fuelText">星鲸冲刺</b></span>
+        <kbd>F</kbd>
+      </button>
+      <button id="jump" class="action orange" aria-label="跳跃"><i data-icon="jump"></i><b id="jumpLabel">跳跃</b><kbd>空格</kbd></button>
+    </div>
+  </div>
+  <div id="loading"><i data-icon="paw"></i><p>正在准备屋顶赛道…</p></div>
+  <div id="overlay" hidden>
+    <section id="panel" role="dialog" aria-labelledby="heading" aria-modal="true">
+      <div class="paneltop"><h2 id="heading"></h2><button class="round" id="close" aria-label="关闭"><i data-icon="close"></i></button></div>
+      <div id="content"></div>
+    </section>
+  </div>
+  <div id="toast" role="status" hidden></div>
+</div>
+<script src="runner.js"></script>
+<script src="art.js"></script>
+<script src="scene.js"></script>
+<script src="sound.js"></script>
+<script src="profile.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
