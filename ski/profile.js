@@ -1,6 +1,6 @@
 const Locker=(()=>{
   'use strict'
-  const key='alpine-paws:1'
+  const key=typeof GameAssets==='undefined'?'alpine-paws:1':GameAssets.profile
   const num=(n,d=0,cap=1e10)=>Number.isSafeInteger(n)&&n>=0&&n<=cap?n:d
   const newRecord=()=>({score:0,distance:0,stars:[false,false,false],runs:0})
   function parse(data={}){

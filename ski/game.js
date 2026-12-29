@@ -148,6 +148,7 @@
     return '<button data-go="'+action+'" class="'+type+'">'+(pic?icon(pic):'')+label+'</button>'
   }
   function trails(){
+    if(GameAssets.wait(trails))return
     const cards=tracks.map((t,i)=>{
       const r=p.records[i]
       return '<button data-stage="'+i+'" class="trail '+(p.stage===i?'chosen':'')+'" aria-pressed="'+(i===p.stage)+'">'+
@@ -162,6 +163,7 @@
     return '<div class="tabs">'+Object.entries(list).map(([id,label])=>'<button data-'+group+'="'+id+'" aria-pressed="'+(id===picked)+'">'+label+'</button>').join('')+'</div>'
   }
   function workshop(){
+    if(GameAssets.wait(workshop))return
     const nav=tabs('shop',shopPage,{machines:'开局载具',boards:'雪板涂装'})
     let content=''
     if(shopPage==='machines'){
@@ -200,6 +202,7 @@
     showPanel('audio','声音设置','<div class="mix">'+block('fx','游戏音效','audio')+block('music','背景音乐','music')+'</div>'+button('dismiss','完成','action'))
   }
   function guide(){
+    if(GameAssets.wait(guide))return
     const nav=tabs('guide',guidePage,{moves:'滑雪技巧',mobs:'小怪图鉴',rides:'载具与道具'})
     const list={
       moves:[
@@ -230,7 +233,7 @@
       ]
     }
     const body=list[guidePage].map(([img,t,d])=>'<div class="lesson"><i>'+(Encounters.has(img)?sample(img):Art.frames[img]?art(img):icon(img))+'</i><span><b>'+t+'</b><small>'+d+'</small></span></div>').join('')
-    const link=location.protocol==='file:'?'':'<a class="offline" href="cat-ski.zip" download>'+icon('download')+'下载离线版</a>'
+    const link=GameAssets.offline||location.protocol==='file:'?'':'<a class="offline" href="cat-ski.zip" download>'+icon('download')+'下载离线版</a>'
     showPanel('guide','滑雪指南',nav+'<div class="lessons">'+body+'</div>'+link,'wide')
   }
 
@@ -245,7 +248,7 @@
     view.menu(clock,p.stage)
   }
   function start(stage=p.stage,continued=null){
-    if(state==='boot')return
+    if(state==='boot'||GameAssets.wait(()=>start(stage,continued)))return
     clearTimeout(finishTimer);resetInput();closeDialog(false)
     document.activeElement?.blur()
     p.stage=stage;Locker.save()
@@ -647,22 +650,20 @@
     }
     requestAnimationFrame(frame)
   }
-  Art.ready.then(()=>{
+  GameAssets.register(()=>{
     Art.sheets()
     all('[data-art]').forEach(el=>el.innerHTML=art(el.dataset.art))
     all('[data-ui]').forEach(el=>el.innerHTML=icon(el.dataset.ui))
     $('logo').src=Art.pics.logo.src
     bind()
-    // Prime the scene textures before enabling Start. Browsers can defer
-    // WebP upload and raster work until the first draw, even after decode().
-    view.race(Slopes.create(p.stage,p.cat,1,p.starter))
-    view.reset(p.board)
-    hide('loading')
     home()
     requestAnimationFrame(frame)
-  }).catch(err=>{
-    console.error(err)
-    $('loading').innerHTML='<b>雪场加载失败，请检查网络后重试</b><button class="action">重试</button>'
-    $('loading').querySelector('button').onclick=()=>location.reload()
+  },async()=>{
+    Art.sheets()
+    await Promise.all(Object.entries(Art.pics).map(([key,img])=>Art.prepare(key,img)))
+    // Warm the racing textures and restore the lobby before the next paint.
+    view.race(Slopes.create(p.stage,p.cat,1,p.starter))
+    view.reset(p.board)
+    view.menu(clock,p.stage)
   })
 })()

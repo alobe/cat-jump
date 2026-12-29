@@ -4,9 +4,7 @@ html,body,#app{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavi
 body{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 #app{position:fixed;inset:0;background:linear-gradient(#149fef,#e2f7ff);isolation:isolate}
 #scene,#home,#play,#overlay,#loading{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
-#loading,#toast{display:grid;align-content:center;justify-content:center;text-align:center;color:white;text-shadow:0 2px 4px #0e4886}
-#loading{background:radial-gradient(#55d3ff,#1276d3);gap:12px;font-size:18px}
-.loading-mark{font:64px/1 Arial;animation:turn 5s linear infinite}
+#toast{display:grid;align-content:center;justify-content:center;text-align:center;color:white;text-shadow:0 2px 4px #0e4886}
 [hidden]{display:none!important}
 .defs{position:absolute}
 svg{display:block;overflow:hidden;flex-shrink:0}

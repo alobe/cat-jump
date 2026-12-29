@@ -24,10 +24,10 @@
   let homeFrame=0,clock=0,acc=0,last=0,resume=0,bounce=0,toastId,inputLock=0
   let flashUntil=0,hintUntil=0,flashRank=0,hasRecord=false,cuePhase=-1
   let lastTap=null,slidePointer=null,storageWarn=false,taskOrder=[]
-  for(const id of ['icons','pals']) $('sheet-'+id).setAttribute('href',Art.sources[id])
+  for(const id of ['icons','pals']) $('sheet-'+id).setAttribute('href',Art.pictures[id].src)
   all('[data-icon]').forEach(e=>e.innerHTML=icon(e.dataset.icon))
   all('[data-art]').forEach(e=>e.innerHTML=art(e.dataset.art))
-  $('logo').src=Art.sources.title
+  $('logo').src=Art.pictures.title.src
   function toast(msg) {
     clearTimeout(toastId)
     say('toast',msg);visible('toast',true)
@@ -103,7 +103,7 @@
       entry('magnet','磁铁和护盾','磁铁会吸来附近的小鱼。蓝色护盾能抵挡一次碰撞或坠落。')+
       entry('time','60 秒挑战','点击首页的模式按钮切换。计时挑战里每次失误扣 3 秒，时间用完才结算。')+
       soundOptions()+buttons(action('close','知道了'))+
-      (location.protocol==='file:'?'':'<a class="download" href="cat-jump.zip" download>下载离线版</a>'),true)
+      (GameAssets.offline||location.protocol==='file:'?'':'<a class="download" href="cat-jump.zip" download>下载离线版</a>'),true)
   }
   function modes(){
     const row=(id,desc)=>'<button class="entry modeItem '+(user.mode===id?'selected':'')+'" data-do="mode-'+id+'">'+icon(id)+'<span class="copy"><b>'+modeNames[id]+'</b><small>'+desc+'</small></span>'+(user.mode===id?icon('tick'):'')+'</button>'
@@ -184,6 +184,7 @@
   function start(){
     if(state==='loading')return
     audio.start()
+    if(GameAssets.wait(start))return
     change('run');stage.reset();audio.fx('start')
     hasRecord=false;cuePhase=-1
     runner=new CatRun.Run({...user,onEvent:gameEvent})
@@ -460,10 +461,9 @@
     }
     requestAnimationFrame(frame)
   }
-  Art.ready.then(()=>{
-    visible('loading',false);home();requestAnimationFrame(frame)
-  }).catch(()=>{
-    $('loading').innerHTML='<p>图片加载失败，请重试</p>'+buttons(action('reload','重新加载'))
-    $('loading').querySelector('button').onclick=()=>location.reload()
+  GameAssets.register(()=>{
+    home()
+    stage.home(user.cat,0)
+    requestAnimationFrame(frame)
   })
 })()

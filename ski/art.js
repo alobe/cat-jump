@@ -1,16 +1,10 @@
 /* One texture catalogue shared by the canvas, accessible controls and offline build. */
 const Art=(()=>{
   'use strict'
-  const files={
-    avalanche:'art/avalanche.webp',beasts:'art/beasts.webp',vehicles:'art/vehicles.webp',powder:'art/powder.webp',spray:'art/spray.webp',alps:'art/alps.webp',nightlands:'art/nightlands.webp',props:'art/props.webp',
-    rider:'art/rider.webp',paws:'art/paws.webp',friend:'art/friend.webp',
-    critters:'art/critters.webp',rivals:'art/rivals.webp',hero:'art/hero.webp',logo:'art/logo.webp',items:'art/items.webp'
-  }
-  const pics={},tiles={}
+  const pics=GameAssets.images,tiles={},ready=GameAssets.ready
   // Keep the live physics frame independent of first-use WebP decoding.
   // The original sheets stay available for crisp menus and accessibility.
   async function prepare(key,img){
-    if(img.decode)await img.decode().catch(()=>{})
     if(typeof createImageBitmap!=='function'||['hero','logo','alps','nightlands','powder'].includes(key))return
     try{
       if(key==='avalanche')tiles[key]=await createImageBitmap(img)
@@ -54,12 +48,6 @@ const Art=(()=>{
     rock:['items',3,377,349,322],log:['items',357,389,365,311],ice:['items',730,358,345,355],coin:['items',1090,370,351,347],
     shield:['items',23,732,316,342],bolt:['items',373,738,306,331],cup:['items',706,737,385,343],star:['items',1092,733,350,336]
   }
-  const ready=Promise.all(Object.entries(files).map(([key,url])=>new Promise((ok,bad)=>{
-    const img=pics[key]=new Image()
-    img.onload=()=>prepare(key,img).then(()=>ok(img))
-    img.onerror=()=>bad(new Error('图片加载失败 '+key))
-    img.src=url
-  })))
   const aspect=key=>frames[key][3]/frames[key][4]
   function paint(c,key,x,y,w,h=w/aspect(key),ax=.5,ay=.5){
     const f=frames[key]
@@ -73,6 +61,7 @@ const Art=(()=>{
   function sheets(){
     const defs=document.querySelector('#atlas')
     for(const [id,img] of Object.entries(pics)){
+      if(document.getElementById('atlas-'+id))continue
       const node=document.createElementNS('http://www.w3.org/2000/svg','image')
       node.id='atlas-'+id
       node.setAttribute('width',img.naturalWidth)
@@ -82,6 +71,7 @@ const Art=(()=>{
     }
     // A clip on the source also hides adjacent atlas cells inside letterboxed SVGs.
     for(const [id,[file,x,y,w,h]] of Object.entries(frames)){
+      if(document.getElementById('crop-'+id))continue
       const ns='http://www.w3.org/2000/svg'
       const clip=document.createElementNS(ns,'clipPath')
       clip.id='crop-'+id
@@ -115,5 +105,5 @@ const Art=(()=>{
     }
     c.restore()
   }
-  return {pics,tiles,frames,mountains,ready,paint,aspect,sheets,sprite,rope}
+  return {pics,tiles,frames,mountains,ready,paint,aspect,sheets,sprite,rope,prepare}
 })()

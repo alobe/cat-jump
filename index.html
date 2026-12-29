@@ -7,7 +7,7 @@
 <meta name="description" content="和白色长毛猫、银虎斑一起飞跃海港屋顶，滑过无人机，召唤星鲸，收集金色小鱼。">
 <title>猫咪跳跃 · 海港跑酷</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Ccircle fill='%23ffb22f' cx='24' cy='24' r='23'/%3E%3Cg fill='%23fff'%3E%3Cellipse cx='24' cy='31' rx='12' ry='9'/%3E%3Ccircle cx='10' cy='20' r='4'/%3E%3Ccircle cx='19' cy='13' r='4'/%3E%3Ccircle cx='29' cy='13' r='4'/%3E%3Ccircle cx='38' cy='20' r='4'/%3E%3C/g%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="boot.css">
 </head>
 <body>
 <svg class="defs" width="0" height="0" aria-hidden="true"><defs>
@@ -96,7 +96,17 @@
       <button id="jump" class="action orange" aria-label="跳跃"><i data-icon="jump"></i><b id="jumpLabel">跳跃</b><kbd>空格</kbd></button>
     </div>
   </div>
-  <div id="loading"><i data-icon="paw"></i><p>正在准备屋顶赛道…</p></div>
+  <section id="loading" aria-label="猫咪跳跃加载进度">
+    <div class="load-card">
+      <div class="load-title">猫咪跳跃</div>
+      <div class="load-illustration" aria-hidden="true"></div>
+      <div id="load-track" role="progressbar" aria-label="游戏资源" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div id="load-fill"></div>
+      </div>
+      <div class="load-caption"><span id="load-message" role="status">正在准备海港…</span><span id="load-percent">0%</span></div>
+      <button id="load-retry" type="button" hidden>重新加载</button>
+    </div>
+  </section>
   <div id="overlay" hidden>
     <section id="panel" role="dialog" aria-labelledby="heading" aria-modal="true">
       <div class="paneltop"><h2 id="heading"></h2><button class="round" id="close" aria-label="关闭"><i data-icon="close"></i></button></div>
@@ -105,11 +115,14 @@
   </div>
   <div id="toast" role="status" hidden></div>
 </div>
-<script src="runner.js"></script>
-<script src="art.js"></script>
-<script src="scene.js"></script>
-<script src="sound.js"></script>
-<script src="profile.js"></script>
-<script src="game.js"></script>
+<script type="application/json" id="game-files">
+{
+  "folder": "",
+  "scripts": ["runner.js","art.js","scene.js","sound.js","profile.js","game.js"],
+  "home": ["title","cats","bay","roof","icons","pals"],
+  "play": ["run","jump","skies"]
+}
+</script>
+<script src="boot.js"></script>
 </body>
 </html>

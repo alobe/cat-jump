@@ -1,12 +1,7 @@
-/* Shared artwork catalogue. All coordinates refer to the original atlas sizes.
-   The offline packer embeds the very same files into this table. */
+/* Shared artwork catalogue. Coordinates use the original atlas sizes. */
 const Art = (() => {
   'use strict'
-  const sources = {
-    bay:'art/bay.webp',skies:'art/skies.webp',title:'art/title.webp',
-    roof:'art/roof.webp',cats:'art/cats.webp',jump:'art/jump.webp',
-    run:'art/run.webp',icons:'art/icons.webp',pals:'art/pals.webp'
-  }
+  const pictures=GameAssets.images,ready=GameAssets.ready
   const sprites={
     gull:[10,93,695,546],fox:[733,72,710,586],owl:[1500,87,668,567],
     fish:[18,89,391,280], magnet:[446,18,376,392],
@@ -23,12 +18,6 @@ const Art = (() => {
     tuck:['jump',[7,672,608,489],[658,683,576,478]],
     slide:['run',[7,1099,585,152],[599,1115,587,136]]
   }
-  const pictures={}
-  const ready=Promise.all(Object.entries(sources).map(([key,url])=>new Promise((ok,bad)=>{
-    const img=pictures[key]=new Image()
-    img.onload=()=>ok(img);img.onerror=()=>bad(new Error(key))
-    img.src=url
-  })))
   function paint(c,p,rect,x,y,w,h){
     if(!p.naturalWidth)return
     c.drawImage(p,...rect,x,y,w,h)
@@ -48,5 +37,5 @@ const Art = (() => {
     const [x,y,w,h]=sprites[name]
     return '<svg aria-hidden="true" class="sprite '+name+'" viewBox="'+[x,y,w,h].join(' ')+'"><use href="#sheet-'+atlas(name)+'"/></svg>'
   }
-  return {ready,pictures,sources,sprites,paint,stamp,cat,icon}
+  return {ready,pictures,sprites,paint,stamp,cat,icon}
 })()

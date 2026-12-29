@@ -24,8 +24,6 @@ svg.sprite{overflow:hidden}
 #game,#loading,canvas,#home,#play,#overlay{position:absolute;inset:0;overflow:hidden}
 #game{touch-action:none;isolation:isolate}
 canvas{width:100%;height:100%;pointer-events:none}
-#loading{background:linear-gradient(#178ae0,#63cdff 66%,#fff6d0);display:grid;place-content:center;justify-items:center;gap:18px;color:white;text-shadow:0 2px 3px #126389}
-#loading i{font-size:64px;animation:bob 1.5s ease-in-out infinite}
 .bar,.row,.stat,#mode,.nameplate,.round,.startRow,.chip,.action{display:flex;align-items:center}
 .bar{position:absolute;z-index:2;top:var(--top);left:var(--edge);right:var(--edge);align-items:flex-start;justify-content:space-between;pointer-events:none}
 .bar button{pointer-events:auto}

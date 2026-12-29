@@ -7,7 +7,7 @@
 <meta name="description" content="带上白色长毛猫和银虎斑，一路滑过晴雪松林、落日峡谷和极光冰川。翻转、磨轨、搭乘雪怪，逃出雪崩！">
 <title>猫咪滑雪 · 雪山大冒险</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%230486eb'/%3E%3Cg fill='white'%3E%3Cellipse cx='16' cy='21' rx='9' ry='7'/%3E%3Ccircle cx='6' cy='13' r='3'/%3E%3Ccircle cx='12' cy='7' r='3'/%3E%3Ccircle cx='20' cy='7' r='3'/%3E%3Ccircle cx='26' cy='13' r='3'/%3E%3C/g%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=20261229d">
+<link rel="stylesheet" href="../boot.css">
 </head>
 <body>
 <svg width="0" height="0" aria-hidden="true" class="defs"><defs id="atlas">
@@ -37,7 +37,17 @@
 </defs></svg>
 <main id="app">
   <canvas id="scene" aria-label="猫咪滑雪场景"></canvas>
-  <div id="loading" role="status"><div class="loading-mark">❄</div><b>雪场准备中…</b></div>
+  <section id="loading" aria-label="猫咪滑雪加载进度">
+    <div class="load-card">
+      <div class="load-title">猫咪滑雪</div>
+      <div class="load-illustration" aria-hidden="true"></div>
+      <div id="load-track" role="progressbar" aria-label="游戏资源" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div id="load-fill"></div>
+      </div>
+      <div class="load-caption"><span id="load-message" role="status">正在准备雪场…</span><span id="load-percent">0%</span></div>
+      <button id="load-retry" type="button" hidden>重新加载</button>
+    </div>
+  </section>
   <section id="home" hidden aria-label="滑雪大厅">
     <header class="topbar">
       <div class="row totals">
@@ -109,14 +119,16 @@
   <div id="toast" role="status" hidden></div>
   <noscript>请在浏览器中启用 JavaScript 后开始滑雪。</noscript>
 </main>
-<script src="slopes.js?v=20261229d"></script>
-<script src="art.js?v=20261229d"></script>
-<script src="rider.js?v=20261229d"></script>
-<script src="encounters.js?v=20261229d"></script>
-<script src="avalanche.js?v=20261229d"></script>
-<script src="snow.js?v=20261229d"></script>
-<script src="audio.js?v=20261229d"></script>
-<script src="profile.js?v=20261229d"></script>
-<script src="game.js?v=20261229d"></script>
+<script type="application/json" id="game-files">
+{
+  "folder": "ski/",
+  "scripts": ["slopes.js","art.js","rider.js","encounters.js","avalanche.js","snow.js","audio.js","profile.js","game.js"],
+  "profile": "alpine-paws:1",
+  "scenes": ["alps","nightlands","nightlands","alps"],
+  "home": ["logo","hero","props","items","powder","vehicles","alps"],
+  "play": ["rider","paws","spray","avalanche","critters","rivals","beasts","friend","nightlands"]
+}
+</script>
+<script src="../boot.js"></script>
 </body>
 </html>

@@ -85,14 +85,33 @@ python3 scripts/pack-ski.py
 python3 -m http.server 8000
 ```
 
-## 静态部署
+## 加载与发布
 
-网站入口是 `index.html`。所有脚本、图片、样式和离线包均使用相对路径，无需服务端、数据库或构建工具。GitHub Pages 从 `gh-pages` 分支的根目录发布。
+两款游戏都是静态网页，共用 `boot.js` 和 `boot.css`。GitHub Pages 从 `gh-pages` 根目录提供游戏入口和离线包。发布时会把加载界面和回源逻辑嵌进入口页，JS、CSS 和 WebP 图片优先从 jsDelivr 下载。源码在本地运行时直接读取本地资源。
 
-在 `main` 分支完成修改并提交后，运行以下命令同步发布分支。
+- 进度条按成功加载的文件数计数。大厅素材先加载，动作图片在后台准备。提前点开始会在素材就绪后自动开局。
+- 发布页固定使用本次源码提交的完整 SHA，浏览器会按资源清单校验文件。遇到错误立即从本站重试。等待 3 秒仍未完成时，本站也会发出请求，采用先通过校验的结果。两次回源后，本次打开页面的后续请求直接走本站。
+- 两个离线包各含一份独立 HTML，游戏资源全部内嵌。可以运行 `python3 scripts/build.py --html-dir /tmp/cat-games` 同时导出两份 HTML。
+
+### 验证与打包
+
+在仓库根目录运行以下命令。打包仅依赖 Python 3 标准库。浏览器测试需要 Node.js、Playwright 和 Chromium，使用模拟请求覆盖 CDN、回源和离线场景。
 
 ```sh
-git push origin main main:gh-pages
+node --test tests/ski.test.cjs
+node tests/delivery.cjs
+python3 scripts/build.py
 ```
+
+### 发布到 GitHub Pages
+
+在 `main` 分支提交改动后运行以下命令。第一条只检查和生成发布内容，第二条同时推送源码和静态页面，保留两个分支的历史。
+
+```sh
+python3 scripts/publish.py --dry-run
+python3 scripts/publish.py
+```
+
+发布脚本自动更新两个游戏的资源版本、校验清单和离线包。维护源码请修改 `main` 分支。线上入口的 `game-files` 清单由发布脚本生成，直接用源码覆盖 `gh-pages` 会失去 CDN 配置。
 
 纪录和解锁进度保存在当前浏览器的本地存储中。不同域名和设备的数据相互独立。
