@@ -12,7 +12,7 @@
   const put=(id,v)=>{if($(id).textContent!==String(v))$(id).textContent=v}
   const hide=(id,h=true)=>{$(id).hidden=h}
   let state='boot',modal='',run=null,report=null,accum=0,previous=0,clock=0,focusBack,shopPage='machines',guidePage='moves'
-  let lastStatuses='',lastHint='',lastPulse=-1,toastTimer,finishTimer
+  let lastStatuses='',lastHint=null,lastPulse=-1,toastTimer,finishTimer
   const held={jump:new Set(),duck:new Set()}
   const swipes=new Map()
   // Fixed physics ticks do not always coincide with a display refresh. Sample
@@ -255,7 +255,7 @@
     document.activeElement?.blur()
     p.stage=stage;Locker.save()
     state='race';accum=0;from=null;previous=performance.now()
-    lastStatuses='';lastHint='';lastPulse=-1
+    lastStatuses='';lastHint=null;lastPulse=-1
     $('statuses').replaceChildren()
     report=null;run=Slopes.create(stage,p.cat,Date.now(),p.starter)
     view.reset(p.board)
@@ -329,7 +329,9 @@
     if(s.mode==='air'&&s.spin%1>.35&&s.spin%1<.68&&s.vy>184)return '按收板键稳住落地'
     let next=null,left=Infinity
     for(const o of s.items){
-      if(o.used||['coin','gem','ring','shield','bolt'].includes(o.kind))continue
+      // After release only the projectile can pose a threat. The monkey is
+      // still visible for its retreat, but must not replay the warning.
+      if(o.used||o.thrown||['coin','gem','ring','shield','bolt'].includes(o.kind))continue
       const dx=o.x-s.x
       const notice=machines.includes(o.kind)?Math.max(645,s.v*1.91):Math.min(478,1.36*s.v+38)
       if(dx< -4||dx>notice)continue
@@ -345,7 +347,10 @@
       if(k==='rail')return '跳上滑轨 · 避开枯木'
       if(k==='ramp')return '跳台 · 腾空时长按后空翻'
       if(k==='bunny')return '弹簧兔 · 跳起踩头'
-      if(k==='snowball'||k==='monkey')return canParry(s)?'现在点回击！':'雪球来袭 · 跳过或等蓝键亮起'
+      if(k==='snowball'||k==='monkey'){
+        if(!canParry(s))return '雪球来袭 · 跳过或等蓝键亮起'
+        return s.duck&&s.time-s.motion.duckAt>.28?'松开再按蓝键回击':'现在点回击！'
+      }
       if(k==='fox')return '疾风狐冲来了 · 起跳'
       if(left<s.v*.56&&s.stage===0)return '现在跳！'
       if(s.stage===0||k==='mole')return next.name+' · 准备跳跃'
@@ -391,10 +396,11 @@
     $('skill').setAttribute('aria-disabled',String(s.charge<100))
     put('powerVal',s.power>0?'进行中':s.charge>=100?'释放':s.charge+'%')
     const hint=alertFor(s)
-    if(hint!==lastHint||s.time<.09){
+    if(hint!==lastHint){
       hide('hint',!hint);put('hint',hint);lastHint=hint
     }
     $('hint').classList.toggle('danger',hint==='现在跳！'||hint.includes('按住压身')&&!s.machine)
+    $('hint').classList.toggle('pickup',hint.includes('换乘')||hint.includes('搭乘'))
     hide('chain',s.combo<2);put('chain',s.combo+' 连击')
     hide('tumble',s.mode!=='fallen')
     if(s.mode==='fallen')$('tumble').lastElementChild.style.setProperty('--recover',Math.round((1-s.fallTime/1.55)*100)+'%')
