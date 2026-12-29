@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#007ed8">
+<meta name="description" content="带上白色长毛猫和银虎斑，一路滑过晴雪松林、落日峡谷和极光冰川。翻转、磨轨、搭乘雪怪，逃出雪崩！">
+<title>猫咪滑雪 · 雪山大冒险</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%230486eb'/%3E%3Cg fill='white'%3E%3Cellipse cx='16' cy='21' rx='9' ry='7'/%3E%3Ccircle cx='6' cy='13' r='3'/%3E%3Ccircle cx='12' cy='7' r='3'/%3E%3Ccircle cx='20' cy='7' r='3'/%3E%3Ccircle cx='26' cy='13' r='3'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg width="0" height="0" aria-hidden="true" class="defs"><defs id="atlas">
+<symbol id="s-audio" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z" fill="currentColor"/><path d="M16 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
+<symbol id="s-muted" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z" fill="currentColor"/><path d="m16 10 5 5m0-5-5 5"/></symbol>
+<symbol id="s-music" viewBox="0 0 24 24"><path d="M9 17V5l11-2v12M9 9l11-2"/><ellipse cx="6" cy="18" rx="3" ry="2.5" fill="currentColor"/><ellipse cx="17" cy="16" rx="3" ry="2.5" fill="currentColor"/></symbol>
+<symbol id="s-help" viewBox="0 0 24 24"><path stroke-width="3.7" d="M7 8c0-6.5 11-6.5 11 0 0 4.2-6 3.3-6 7M12 20v-.1"/></symbol>
+<symbol id="s-pause" viewBox="0 0 24 24"><path stroke-width="4.7" d="M7.5 5v14M16.5 5v14"/></symbol>
+<symbol id="s-full" viewBox="0 0 24 24"><path d="M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5"/></symbol>
+<symbol id="s-exit" viewBox="0 0 24 24"><path d="M9 4v5H3m18 0h-6V4m0 16v-5h6M3 15h6v5"/></symbol>
+<symbol id="s-close" viewBox="0 0 24 24"><path stroke-width="3.5" d="m5 5 14 14m0-14L5 19"/></symbol>
+<symbol id="s-tick" viewBox="0 0 24 24"><path stroke-width="4" d="m4 12 5 5 11-11"/></symbol>
+<symbol id="s-down" viewBox="0 0 24 24"><path stroke-width="3.2" d="m4 5 8 7 8-7M4 13l8 7 8-7"/></symbol>
+<symbol id="s-up" viewBox="0 0 24 24"><path stroke-width="3.2" d="m4 11 8-7 8 7M4 19l8-7 8 7"/></symbol>
+<symbol id="s-right" viewBox="0 0 24 24"><path stroke-width="3.8" d="m5 5 7 7-7 7M13 5l7 7-7 7"/></symbol>
+<symbol id="s-retry" viewBox="0 0 24 24"><path d="M4 11A8 8 0 1 0 6 6L4 9m0-6v6h6"/></symbol>
+<symbol id="s-home" viewBox="0 0 24 24"><path d="M3 10 12 3l9 7v10H3ZM10 19v-5h4v5"/></symbol>
+<symbol id="s-arrow" viewBox="0 0 24 24"><path d="m8 5 7 7-7 7"/></symbol>
+<symbol id="s-go" viewBox="0 0 24 24"><path d="M6 4 20 12 6 20Z" fill="currentColor" stroke-width="4"/></symbol>
+<symbol id="s-record" viewBox="0 0 24 24"><path d="M4 19v-7h3v7zm7 0V5h3v14zm7 0V9h3v10z"/></symbol>
+<symbol id="s-wing" viewBox="0 0 24 24"><path d="M4 18Q3 8 9 8l13-4-3 6-8 2m6 1-2 3-6 1m3 2-3 1"/></symbol>
+<symbol id="s-plus" viewBox="0 0 24 24"><path stroke-width="3.4" d="M5 12h14M12 5v14"/></symbol>
+<symbol id="s-download" viewBox="0 0 24 24"><path d="M12 3v13m-6-6 6 6 6-6M4 17v4h16v-4"/></symbol>
+<symbol id="s-flag" viewBox="0 0 24 24"><path d="M4 21V4m0 1c6-6 10 3 16-1v10c-6 4-10-5-16 1Z"/></symbol>
+<symbol id="s-mountain" viewBox="0 0 24 24"><path d="m2 20 8-16 5 9 2-4 5 11ZM7 11l2 1 3-3"/></symbol>
+<symbol id="s-paw" viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><ellipse cx="12" cy="16.8" rx="7.5" ry="5.4"/><ellipse cx="4" cy="9" rx="2.6" ry="3.4"/><ellipse cx="9.5" cy="5.4" rx="2.6" ry="3.4"/><ellipse cx="15.4" cy="5.4" rx="2.6" ry="3.4"/><ellipse cx="20.6" cy="9" rx="2.5" ry="3.4"/></g></symbol>
+</defs></svg>
+<main id="app">
+  <canvas id="scene" aria-label="猫咪滑雪场景"></canvas>
+  <div id="loading" role="status"><div class="loading-mark">❄</div><b>雪场准备中…</b></div>
+  <section id="home" hidden aria-label="滑雪大厅">
+    <header class="topbar">
+      <div class="row totals">
+        <button id="records" class="counter" aria-label="查看滑雪纪录"><i data-art="cup"></i><span id="best">0</span></button>
+        <button id="wallet" class="counter" aria-label="爪印币，打开装备工坊"><i data-art="coin"></i><span id="bank">0</span><i data-ui="plus"></i></button>
+      </div>
+      <div class="row">
+        <button class="circle sound" aria-label="声音设置"></button>
+        <button class="circle" id="help" aria-label="滑雪指南"><i data-ui="help"></i></button>
+        <button class="circle full" aria-label="全屏"><i data-ui="full"></i></button>
+      </div>
+    </header>
+    <h1><img draggable="false" id="logo" alt="猫咪滑雪"></h1>
+    <div class="riders" role="group" aria-label="选择猫咪">
+      <button class="rider" id="white" aria-pressed="true" aria-label="选择白色长毛猫，绝招踏云飞翔">
+        <span class="photo" data-art="white"></span>
+        <span class="plate"><i class="check" data-ui="tick"></i><b>白色长毛猫</b><small><i data-ui="wing"></i>踏云飞翔</small></span>
+      </button>
+      <button class="rider" id="silver" aria-pressed="false" aria-label="选择银虎斑，绝招破冰冲撞">
+        <span class="photo" data-art="silver"></span>
+        <span class="plate"><i class="check" data-ui="tick"></i><b>银虎斑</b><small><i data-ui="right"></i>破冰冲撞</small></span>
+      </button>
+    </div>
+    <nav class="dock" aria-label="滑雪准备">
+      <button id="paths" class="dockItem" aria-label="切换雪道">
+        <span class="badge" data-art="flag"></span><span><small>切换雪道</small><b id="where">晴雪松林</b></span><i data-ui="arrow"></i>
+      </button>
+      <button id="start" class="action mainAction"><i data-ui="go"></i>开始滑雪</button>
+      <button id="shop" class="dockItem" aria-label="装备工坊，选择雪板和载具">
+        <span class="badge" id="boardPreview"></span><span><small id="boardLabel">经典雪板</small><b>装备工坊</b></span><i data-ui="arrow"></i>
+      </button>
+    </nav>
+  </section>
+  <section id="play" hidden aria-label="滑雪中">
+    <div class="live" aria-label="成绩">
+      <div class="live-score"><span id="score">0</span><small>分</small></div>
+      <span class="run-money"><i data-art="coin"></i><b id="earned">0</b></span>
+    </div>
+    <div id="progress">
+      <span id="route"></span><b id="metres"></b>
+      <div class="track-bar"><div id="progressLine"></div><i data-ui="flag"></i></div>
+    </div>
+    <div class="row liveTools">
+      <button class="circle sound" aria-label="声音设置"></button>
+      <button class="circle" id="pause" aria-label="暂停"><i data-ui="pause"></i></button>
+    </div>
+    <div class="conditions">
+      <div id="avalanche"><i data-ui="mountain"></i>雪崩 <b id="gap"></b></div>
+      <div id="speed"></div>
+    </div>
+    <div id="statuses"></div>
+    <div id="hint" hidden></div>
+    <div id="chain" hidden></div>
+    <div id="tumble" hidden><b>连点起身！</b><span></span></div>
+    <div class="controlBar">
+      <button id="duck" class="pad blue" aria-label="按住压身加速"><i data-ui="down"></i><b>压身</b><kbd>↓</kbd></button>
+      <button id="skill" aria-label="释放猫咪绝招">
+        <span class="wheel"><i data-art="bolt"></i></span><span class="skilltext"><b id="skillName"></b><small><kbd>F</kbd><span id="powerVal">0%</span></small></span>
+      </button>
+      <button id="jump" class="pad red" aria-label="轻点跳跃，长按后空翻"><i data-ui="up"></i><b>跳跃</b><kbd>空格</kbd></button>
+    </div>
+  </section>
+  <div id="overlay" hidden>
+    <section id="panel" role="dialog" aria-modal="true" aria-labelledby="panelTitle">
+      <header><h2 id="panelTitle"></h2><button class="circle" id="close" aria-label="关闭"><i data-ui="close"></i></button></header>
+      <div id="panelBody"></div>
+    </section>
+  </div>
+  <div id="toast" role="status" hidden></div>
+  <noscript>请在浏览器中启用 JavaScript 后开始滑雪。</noscript>
+</main>
+<script src="slopes.js"></script>
+<script src="art.js"></script>
+<script src="snow.js"></script>
+<script src="audio.js"></script>
+<script src="profile.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

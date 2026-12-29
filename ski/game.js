@@ -1,0 +1,512 @@
+(()=>{
+  'use strict'
+  const $=id=>document.getElementById(id)
+  const all=selector=>document.querySelectorAll(selector)
+  const {p}=Locker
+  const {tracks,cats,vehicles,machines,objects,M,STEP}=Slopes
+  const {sprite:art}=Art
+  const audio=AlpineAudio
+  const view=new Snow.View($('scene'))
+  const icon=name=>'<svg class="icon" aria-hidden="true"><use href="#s-'+name+'"/></svg>'
+  const fmt=n=>n.toLocaleString('zh-CN')
+  const put=(id,v)=>{if($(id).textContent!==String(v))$(id).textContent=v}
+  const hide=(id,h=true)=>{$(id).hidden=h}
+  let state='boot',modal='',run=null,report=null,accum=0,previous=0,clock=0,focusBack,shopPage='machines',guidePage='moves'
+  let lastStatuses='',lastHint='',lastPulse=-1,toastTimer,finishTimer
+  const held={jump:new Set(),duck:new Set()}
+  function toast(s,duration=1800){
+    put('toast',s);hide('toast',false)
+    clearTimeout(toastTimer)
+    toastTimer=setTimeout(()=>hide('toast'),duration)
+  }
+  function updateSound(){
+    audio.set(p)
+    all('.sound').forEach(b=>b.innerHTML=icon(p.fx||p.music?'audio':'muted'))
+  }
+  function syncLobby(){
+    $('white').setAttribute('aria-pressed',String(p.cat===0))
+    $('silver').setAttribute('aria-pressed',String(p.cat===1))
+    put('best',fmt(Math.max(...p.records.map(r=>r.score))))
+    put('bank',fmt(p.balance))
+    put('where',tracks[p.stage].name)
+    $('boardPreview').innerHTML=p.starter==='plain'?Snow.miniature(p.board,p.cat):art(p.starter)
+    put('boardLabel',p.starter==='plain'?Snow.boards[p.board].name:vehicles[p.starter].name)
+    updateSound()
+  }
+  function choose(cat){
+    p.cat=cat;syncLobby();Locker.save()
+    audio.event('cat')
+    const item=$(cat?'silver':'white').querySelector('.photo')
+    item.animate?.([{transform:'translateY(0)'},{transform:'translateY(-5%) rotate(-2deg)'},{transform:'translateY(0)'}],{duration:340})
+  }
+  function chooseCourse(i){
+    p.stage=i
+    Locker.save();syncLobby()
+    closeDialog()
+  }
+  function showPanel(id,title,html,type='',dismiss=true){
+    if(!modal)focusBack=document.activeElement
+    hide('toast')
+    modal=id
+    $('home').inert=true;$('play').inert=true
+    $('panel').className=type
+    $('panelTitle').textContent=title
+    $('panelBody').innerHTML=html
+    $('panelBody').scrollTop=0
+    hide('close',!dismiss)
+    hide('overlay',false)
+    $('overlay').dataset.mode=id
+    if(dismiss)$('close').focus({preventScroll:true})
+    else $('panel').querySelector('button:not([hidden])')?.focus({preventScroll:true})
+  }
+  function closeDialog(focus=true){
+    modal=''
+    hide('overlay')
+    $('panelBody').replaceChildren()
+    $('home').inert=false;$('play').inert=false
+    if(focus&&focusBack?.isConnected)focusBack.focus({preventScroll:true})
+  }
+  function dismiss(){
+    if(!modal)return
+    if(modal==='end')home()
+    else if(modal==='pause')resume()
+    else if(state==='pause')pausePanel()
+    else closeDialog()
+  }
+  function stars(values){
+    return '<div class="stars">'+values.map(v=>'<i class="'+(v?'lit':'dim')+'">'+art('star')+'</i>').join('')+'</div>'
+  }
+  function targetLabels(i){
+    const t=tracks[i]
+    return i===3?['滑过 500 米','滑过 1500 米','滑过 3000 米']:['抵达终点','后空翻 '+t.flip+' 次','收集 '+t.coin+' 枚币']
+  }
+  function button(action,label,type='',pic=''){
+    return '<button data-go="'+action+'" class="'+type+'">'+(pic?icon(pic):'')+label+'</button>'
+  }
+  function trails(){
+    const cards=tracks.map((t,i)=>{
+      const r=p.records[i]
+      return '<button data-stage="'+i+'" class="trail '+(p.stage===i?'chosen':'')+'" aria-pressed="'+(i===p.stage)+'">'+
+        '<span class="landscape">'+art(Art.mountains[t.theme],'slice')+'<em class="tier lv'+i+'">'+t.difficulty+'</em>'+
+        (i===3?'<strong>∞</strong>':'')+(i===p.stage?'<i class="selected">'+icon('tick')+'</i>':'')+'</span>'+
+        '<span class="trail-info"><b>'+t.name+'</b><small>'+(i===3?'随机雪道':t.metres+' 米')+'</small>'+
+        '<span>'+t.desc+'</span>'+stars(r.stars)+'<small>最高分 '+fmt(r.score)+'</small></span></button>'
+    }).join('')
+    showPanel('map','选择雪道','<div class="trail-grid">'+cards+'</div><p class="note">点选雪道后，回到大厅开始滑雪</p>','wide')
+  }
+  function tabs(group,picked,list){
+    return '<div class="tabs">'+Object.entries(list).map(([id,label])=>'<button data-'+group+'="'+id+'" aria-pressed="'+(id===picked)+'">'+label+'</button>').join('')+'</div>'
+  }
+  function workshop(){
+    const nav=tabs('shop',shopPage,{machines:'开局载具',boards:'雪板涂装'})
+    let content=''
+    if(shopPage==='machines'){
+      content='<div class="garage">'+Object.entries(vehicles).map(([id,m])=>{
+        const chosen=p.starter===id
+        return '<button class="vehicle-card '+(chosen?'chosen':'')+'" data-machine="'+id+'" aria-pressed="'+chosen+'">'+
+          '<i class="vehicle-art">'+art(id)+'</i><span><b>'+m.name+'</b><small>'+m.detail+'</small></span>'+
+          '<i class="pick-mini">'+(chosen?icon('tick'):'选择')+'</i></button>'
+      }).join('')+'</div><p class="note">开局载具免费使用，沿途还能换乘。载具可替你挡一次撞击。</p>'
+    }else{
+      content='<div class="money-line">'+art('coin')+' '+fmt(p.balance)+' 枚爪印币</div><div class="paints">'+
+        Snow.boards.map((b,i)=>{
+          const chosen=p.board===i
+          return '<button class="paint-card '+(chosen?'chosen':'')+'" data-board="'+i+'" aria-pressed="'+chosen+'">'+
+            '<i>'+Snow.miniature(i,p.cat)+'</i><b>'+b.name+'</b><span class="cost">'+
+            (chosen?icon('tick')+' 使用中':p.owned[i]?'装备':art('coin')+b.price)+'</span></button>'
+        }).join('')+'</div><p class="note">涂装会改变滑雪板和滑行轨迹，搭乘载具时暂时收起雪板。</p>'
+    }
+    showPanel('shop','装备工坊',nav+content,'wide')
+  }
+  function purchase(i){
+    const b=Snow.boards[i]
+    if(p.owned[i]){
+      Locker.board(i);workshop();syncLobby();return
+    }
+    if(p.balance<b.price){toast('再收集 '+(b.price-p.balance)+' 枚爪印币就能解锁');return}
+    showPanel('buy','解锁雪板','<div class="purchase">'+Snow.miniature(i,p.cat)+'<b>'+b.name+'</b><p>使用 '+b.price+' 枚爪印币解锁并装备？</p></div>'+
+      '<div class="choices">'+button('boards','取消','flat')+button('buy-'+i,'解锁','action')+'</div>')
+  }
+  function records(){
+    const score=p.records.map((r,i)=>'<div class="rank"><b>'+tracks[i].name+'</b>'+stars(r.stars)+'<span>'+r.distance+' 米</span><strong>'+fmt(r.score)+' 分</strong></div>').join('')
+    showPanel('records','雪场纪录','<div class="stats">'+[['后空翻',p.flips],['最高连击',p.combo],['换乘',p.mounts],['击破',p.hits]].map(([t,n])=>'<div><b>'+fmt(n)+'</b><small>'+t+'</small></div>').join('')+'</div><div class="ranks">'+score+'</div><p class="note">成绩保存在当前浏览器中</p>')
+  }
+  function sound(){
+    const block=(k,title,img)=>'<button role="switch" aria-checked="'+p[k]+'" class="sound-row" data-sound="'+k+'">'+icon(img)+title+'<span class="switch"></span></button>'
+    showPanel('audio','声音设置','<div class="mix">'+block('fx','游戏音效','audio')+block('music','背景音乐','music')+'</div>'+button('dismiss','完成','action'))
+  }
+  function guide(){
+    const nav=tabs('guide',guidePage,{moves:'滑雪技巧',mobs:'小怪图鉴',rides:'载具与道具'})
+    const list={
+      moves:[
+        ['up','起跳与后空翻','点屏幕或按空格起跳。长按翻转，转满一圈松开。角度变红时按压身收板，避免摔倒。'],
+        ['down','压身与磨轨','按住压身键或 ↓ 加速，躲过低飞的敌人。提前起跳落上蓝色滑轨，可以磨轨得分。'],
+        ['bolt','猫咪绝招','收集金币和完成特技蓄能。满能量时点闪电或按 F。绝招会替换当前载具。'],
+        ['white','白色长毛猫',cats[0].detail],
+        ['silver','银虎斑',cats[1].detail],
+        ['mountain','甩开雪崩','摔倒时连点跳跃键快速起身。雪崩追上就结束。按 P 或 Esc 暂停。']
+      ],
+      mobs:[
+        ['spike','荆刺球','全身是刺，沿着金币弧线飞越。'],
+        ['bat','莓果蝠','低空巡逻，按住压身滑过去。'],
+        ['mole','钻雪鼹','感叹号是出洞预警，靠近时起跳。'],
+        ['fox','疾风狐','会突然迎面冲刺，看准它加速后再跳。'],
+        ['monkey','雪球猴','扔出一颗滚动的雪球，跳过来球。'],
+        ['jelly','伞章鱼','会撑伞降到头顶，贴雪压身躲避。'],
+        ['bunny','弹簧兔','跳过它，或在下落时踩中它的头借力弹起。'],
+        ['yeti','雪团团','友好的雪怪，碰到就能搭乘并撞开障碍。']
+      ],
+      rides:[
+        ...machines.map(id=>[id,vehicles[id].name,vehicles[id].detail]),
+        ['shield','冰晶护盾','抵挡一次撞击或失衡。'],
+        ['bolt','闪电加速','短暂加速，并补充绝招能量。'],
+        ['gem','冰下宝石','使用钻冰车潜雪拾取，每颗价值 3 枚爪印币。'],
+        ['star','雪道奖星','每条雪道有三个目标，首次达成每个目标奖励 15 枚爪印币。']
+      ]
+    }
+    const body=list[guidePage].map(([img,t,d])=>'<div class="lesson"><i>'+(Art.frames[img]?art(img):icon(img))+'</i><span><b>'+t+'</b><small>'+d+'</small></span></div>').join('')
+    const link=location.protocol==='file:'?'':'<a class="offline" href="cat-ski.zip" download>'+icon('download')+'下载离线版</a>'
+    showPanel('guide','滑雪指南',nav+'<div class="lessons">'+body+'</div>'+link,'wide')
+  }
+
+  function home(){
+    clearTimeout(finishTimer)
+    resetInput()
+    run=null;report=null;state='home'
+    closeDialog(false)
+    audio.play(false)
+    syncLobby()
+    hide('play');hide('home',false);hide('toast')
+    view.menu(clock,p.stage)
+  }
+  function start(stage=p.stage){
+    if(state==='boot')return
+    clearTimeout(finishTimer);resetInput();closeDialog(false)
+    document.activeElement?.blur()
+    p.stage=stage;Locker.save()
+    state='race';accum=0;previous=performance.now()
+    lastStatuses='';lastHint='';lastPulse=-1
+    $('statuses').replaceChildren()
+    report=null;run=Slopes.create(stage,p.cat,Date.now(),p.starter)
+    view.reset(p.board)
+    hide('home');hide('toast');hide('play',false)
+    put('skillName',cats[run.cat].skill)
+    put('route',tracks[stage].name)
+    $('progress').classList.toggle('infinite',stage===3)
+    $('skill').classList.toggle('turquoise',p.cat===1)
+    processEvents();hud()
+    view.race(run)
+    audio.play(true);audio.event('start')
+  }
+  function pause(){
+    if(state!=='race')return
+    state='pause'
+    resetInput();audio.play(false)
+    pausePanel()
+  }
+  function pausePanel(){
+    const title=tracks[run.stage].name+' · '+Math.floor(run.x/M)+' 米'
+    const objectives=targetLabels(run.stage)
+    const tags=Slopes.medals(run).map((got,i)=>'<span class="goal '+(got?'gold':'')+'">'+art('star')+objectives[i]+'</span>').join('')
+    showPanel('pause','休息一下','<p class="caption">'+title+'</p><div class="pause-goals">'+tags+'</div>'+
+      '<div class="pause-actions">'+button('resume','继续滑雪','action','go')+
+      '<div class="row">'+button('retry','重新开始','flat','retry')+button('quit','返回大厅','flat','home')+'</div></div>'+
+      '<div class="choices foot">'+button('sound','声音设置','linkButton','audio')+button('help','滑雪指南','linkButton','help')+'</div>')
+  }
+  function resume(){
+    if(state!=='pause')return
+    closeDialog(false)
+    document.activeElement?.blur()
+    previous=performance.now();accum=0
+    state='race';audio.play(true)
+  }
+  function finish(){
+    if(state!=='race'||report)return
+    report=Locker.result(run)
+    state='finished';resetInput()
+    audio.play(false)
+    finishTimer=setTimeout(resultPanel,310)
+  }
+  function resultPanel(){
+    if(!report||state!=='finished')return
+    const s=run,ok=s.ended==='finish',next=ok&&s.stage<2
+    const badges=targetLabels(s.stage).map((t,i)=>'<div class="medal '+(report.stars[i]?'gold':'')+'">'+art('star')+'<span>'+t+'</span></div>').join('')
+    const stats=[['距离',Math.floor(s.x/M)+' 米'],['后空翻',s.flips+' 次'],['最高连击','×'+s.maxCombo],['爪印币','+'+report.reward]]
+    showPanel('end',ok?'冲线成功！':s.stage===3?'无尽雪境结算':'雪崩追上来了',
+      '<div class="summary"><small>'+tracks[s.stage].name+(report.personal?' · 刷新纪录！':'')+'</small><b>'+fmt(s.score)+'<small> 分</small></b></div>'+
+      '<div class="awards">'+badges+'</div>'+
+      '<div class="stats">'+stats.map(([k,n])=>'<div><b>'+n+'</b><small>'+k+'</small></div>').join('')+'</div>'+
+      '<p class="note">'+(!report.saved?'浏览器限制了保存，本次进度仅在当前页面有效。':report.bonus?'已包含首次摘星奖励 '+report.bonus+' 枚爪印币':ok?'挑战其他雪道，集齐全部奖星。':'按住压身键加速，摔倒时连点跳跃键。')+'</p>'+
+      '<div class="choices end">'+button('quit','大厅','flat','home')+button('retry','再来一局',next?'flat':'action','retry')+
+      (next?button('next','下一关','action','right'):'')+'</div>','results')
+  }
+  function processEvents(){
+    for(const e of run.events){
+      view.event(e,run)
+      audio.event(e.type)
+    }
+    run.events.length=0
+  }
+  function alertFor(s){
+    if(s.mode==='fallen')return ''
+    if(s.power>0)return cats[s.cat].skill+' · '+s.power.toFixed(1)+' 秒'
+    if(s.ride>0)return '雪怪搭档 · 直接冲过障碍'
+    if(s.machine){
+      const v=vehicles[s.machine]
+      return v.name+' · '+v.hint
+    }
+    if(s.mode==='rail')return '磨轨中 · 可再次起跳'
+    if(s.mode==='air'&&s.spin%1>.35&&s.spin%1<.68&&s.vy>184)return '按收板键稳住落地'
+    let next=null,left=Infinity
+    for(const o of s.items){
+      if(o.used||['coin','gem','ring','shield','bolt'].includes(o.kind))continue
+      const dx=o.x-s.x
+      const notice=machines.includes(o.kind)?Math.max(645,s.v*1.91):Math.min(478,1.36*s.v+38)
+      if(dx< -4||dx>notice)continue
+      if(dx<left){next=o;left=dx}
+    }
+    if(next){
+      const k=next.kind
+      if(machines.includes(k))return '前方'+vehicles[k].short+' · 贴地滑行换乘'
+      if(s.mode==='air')return ''
+      if(k==='bat'||k==='jelly')return next.name+' · 按住压身'
+      if(k==='yeti')return '雪团团 · 靠近搭乘'
+      if(k==='rail')return '跳上滑轨 · 避开枯木'
+      if(k==='ramp')return '跳台 · 腾空时长按后空翻'
+      if(k==='bunny')return '弹簧兔 · 跳起踩头'
+      if(k==='snowball'||k==='monkey')return '雪球来袭 · 起跳躲开'
+      if(k==='fox')return '疾风狐冲来了 · 起跳'
+      if(left<s.v*.56&&s.stage===0)return '现在跳！'
+      if(s.stage===0||k==='mole')return next.name+' · 准备跳跃'
+    }
+    if(s.time<2.25)return '轻点跳跃 · 长按后空翻'
+    if(s.charge>=100&&s.time<22)return '绝招已满 · 点闪电释放'
+    return ''
+  }
+  function hud(){
+    const s=run,metres=Math.floor(s.x/M)
+    put('score',fmt(s.score));put('earned',s.coins)
+    put('metres',s.stage===3?metres+' 米':metres+' / '+tracks[s.stage].metres+' 米')
+    $('progressLine').style.transform='scaleX('+Math.min(1,s.x/s.finish)+')'
+    put('gap',Math.ceil(s.lead)+' 米')
+    $('avalanche').classList.toggle('hot',s.lead<22)
+    put('speed',Math.round(s.v*3.6/M)+' km/h')
+    const tags=(s.shield?'shield ':'')+(s.power?'power ':s.machine?s.machine+' ':s.ride?'yeti ':s.boost?'bolt ':'')
+    if(tags!==lastStatuses){
+      lastStatuses=tags
+      $('statuses').innerHTML=tags.trim().split(' ').filter(Boolean).map(k=>'<span>'+art(k==='power'?'bolt':k)+'<small data-seconds="'+k+'"></small></span>').join('')
+    }
+    const elapsed=Math.floor(s.time*10)
+    if(lastPulse!==elapsed){
+      lastPulse=elapsed
+      all('[data-seconds]').forEach(el=>{
+        const k=el.dataset.seconds
+        const t=k==='shield'?0:k==='power'?s.power:k==='yeti'?s.ride:k==='bolt'?s.boost:s.machineTime
+        el.textContent=t?t.toFixed(1)+'s':''
+      })
+    }
+    const share=s.power>0?s.power/4.6*100:s.charge
+    $('skill').style.setProperty('--charge',share+'%')
+    $('skill').classList.toggle('charged',s.charge>=100)
+    $('skill').setAttribute('aria-disabled',String(s.charge<100))
+    put('powerVal',s.power>0?'进行中':s.charge>=100?'释放':s.charge+'%')
+    const hint=alertFor(s)
+    if(hint!==lastHint||s.time<.09){
+      hide('hint',!hint);put('hint',hint);lastHint=hint
+    }
+    $('hint').classList.toggle('danger',hint==='现在跳！'||hint.includes('按住压身')&&!s.machine)
+    hide('chain',s.combo<2);put('chain',s.combo+' 连击')
+    hide('tumble',s.mode!=='fallen')
+    if(s.mode==='fallen')$('tumble').lastElementChild.style.setProperty('--recover',Math.round((1-s.fallTime/1.55)*100)+'%')
+    $('jump').querySelector('b').textContent=s.mode==='fallen'?'起身':s.machine==='glider'?'升高':s.mode==='air'?'翻转':'跳跃'
+    $('duck').querySelector('b').textContent=s.machine==='drill'?'潜雪':s.machine==='glider'?'俯冲':s.machine==='sled'?'冲撞':s.mode==='air'?'收板':'压身'
+  }
+
+  function press(key,id,on){
+    if(state!=='race')return
+    const set=held[key]
+    if(on===set.has(id))return
+    if(on){
+      set.add(id)
+      if(set.size===1)Slopes[key](run,true)
+    }else{
+      set.delete(id)
+      if(!set.size)Slopes[key](run,false)
+    }
+    $(key).classList.toggle('pressed',set.size>0)
+  }
+  function resetInput(){
+    for(const k of ['jump','duck']){
+      held[k].clear()
+      $(k).classList.remove('pressed')
+    }
+    if(run){run.jumpHeld=false;run.duck=false;run.jumpBuffer=0;run.released=true}
+  }
+  function ability(){
+    if(state!=='race')return
+    if(!Slopes.power(run)&&!run.power)toast('收集金币和完成空翻蓄能',1180)
+  }
+  async function fullscreen(){
+    try{
+      if(document.fullscreenElement)await document.exitFullscreen()
+      else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen()
+      else if(document.documentElement.webkitRequestFullscreen){
+        if(document.webkitFullscreenElement)document.webkitExitFullscreen()
+        else document.documentElement.webkitRequestFullscreen()
+      }else toast('当前浏览器不支持全屏')
+    }catch{toast('当前浏览器不支持全屏')}
+  }
+  function bind(){
+    const byID={
+      white:()=>choose(0),silver:()=>choose(1),records,paths:trails,start:()=>start(),pause,
+      close:dismiss,help:()=>{guidePage='moves';guide()},wallet:()=>{shopPage='boards';workshop()},
+      shop:()=>{shopPage='machines';workshop()},skill:ability
+    }
+    const byAction={
+      resume,quit:home,retry:()=>start(run.stage),next:()=>start(run.stage+1),dismiss,
+      sound,help:byID.help,boards:byID.wallet
+    }
+    document.addEventListener('click',e=>{
+      if(e.target===$('overlay')){if(modal!=='end')dismiss();return}
+      const b=e.target.closest('button')
+      if(!b||b.inert||b.closest('[hidden]'))return
+      if(['jump','duck'].includes(b.id)){
+        if(e.detail===0){press(b.id,'access',true);press(b.id,'access',false)}
+        return
+      }
+      audio.touch()
+      if(b.id!=='skill')audio.event('click')
+      const d=b.dataset
+      if(byID[b.id])byID[b.id]()
+      else if(b.matches('.full'))fullscreen()
+      else if(b.matches('.sound')){
+        if(state==='race')pause()
+        sound()
+      }else if(d.go?.startsWith('buy-')){
+        const id=Number(d.go.slice(4))
+        if(Locker.board(id))audio.event('buy')
+        workshop();syncLobby()
+      }else if(byAction[d.go])byAction[d.go]()
+      else if(d.stage!==undefined)chooseCourse(Number(d.stage))
+      else if(d.sound){
+        p[d.sound]=!p[d.sound]
+        Locker.save();updateSound()
+        b.setAttribute('aria-checked',String(p[d.sound]))
+        if(p[d.sound])audio.event('click')
+      }else if(d.shop){shopPage=d.shop;workshop()}
+      else if(d.guide){guidePage=d.guide;guide()}
+      else if(d.machine){
+        p.starter=d.machine;Locker.save();syncLobby();workshop()
+        toast(p.starter==='plain'?'已选择雪板起步':'已装备'+vehicles[p.starter].name,1050)
+      }else if(d.board!==undefined)purchase(Number(d.board))
+    })
+    $('play').addEventListener('pointerdown',e=>{
+      if(state!=='race'||e.button!==0)return
+      const button=e.target.closest('button')
+      if(button&&!['jump','duck'].includes(button.id))return
+      e.preventDefault()
+      audio.touch()
+      const key=button?.id==='duck'?'duck':'jump'
+      try{$('play').setPointerCapture(e.pointerId)}catch{}
+      press(key,e.pointerId,true)
+    })
+    for(const type of ['pointerup','pointercancel','lostpointercapture']){
+      $('play').addEventListener(type,e=>{
+        for(const key of ['jump','duck'])press(key,e.pointerId,false)
+      })
+    }
+    document.addEventListener('contextmenu',e=>{if(state==='race')e.preventDefault()})
+    const keys={Space:'jump',KeyW:'jump',ArrowUp:'jump',KeyS:'duck',ArrowDown:'duck'}
+    document.addEventListener('keydown',e=>{
+      if(e.altKey||e.metaKey||e.ctrlKey||e.isComposing)return
+      const code=e.code
+      if(modal){
+        if(code==='Tab'){
+          const els=Array.from($('panel').querySelectorAll('button:not([hidden]),a[href]'))
+          if(e.shiftKey&&document.activeElement===els[0]){e.preventDefault();els.at(-1)?.focus()}
+          else if(!e.shiftKey&&document.activeElement===els.at(-1)){e.preventDefault();els[0]?.focus()}
+        }else if(!e.repeat&&(code==='Escape'||code==='KeyP'&&modal==='pause')){
+          e.preventDefault()
+          if(modal==='buy')workshop()
+          else dismiss()
+        }
+        return
+      }
+      if(state==='home'){
+        if(e.repeat)return
+        if(code==='ArrowLeft'||code==='ArrowRight'){
+          e.preventDefault();audio.touch();choose(code==='ArrowRight'?1:0)
+        }
+        if((code==='Space'||code==='Enter')&&!e.target.closest('button,a')){
+          e.preventDefault();audio.touch();start()
+        }
+        return
+      }
+      if(state!=='race')return
+      if(keys[code]||['Escape','KeyP','KeyF'].includes(code))e.preventDefault()
+      if(e.repeat)return
+      audio.touch()
+      if(code==='Escape'||code==='KeyP')pause()
+      if(code==='KeyF')ability()
+      if(keys[code])press(keys[code],code,true)
+    })
+    document.addEventListener('keyup',e=>{
+      if(keys[e.code])press(keys[e.code],e.code,false)
+    })
+    const resize=()=>{
+      view.resize()
+      if(state==='home')view.menu(clock,p.stage)
+      if(run)view.race(run)
+    }
+    window.addEventListener('resize',resize)
+    window.addEventListener('blur',pause)
+    window.addEventListener('pagehide',pause)
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
+    function fullIcon(){
+      const isFull=document.fullscreenElement||document.webkitFullscreenElement
+      all('.full').forEach(b=>{
+        b.innerHTML=icon(isFull?'exit':'full')
+        b.setAttribute('aria-label',isFull?'退出全屏':'全屏')
+      })
+      resize()
+    }
+    document.addEventListener('fullscreenchange',fullIcon)
+    document.addEventListener('webkitfullscreenchange',fullIcon)
+    if(!document.documentElement.requestFullscreen&&!document.documentElement.webkitRequestFullscreen)all('.full').forEach(b=>b.hidden=true)
+  }
+  let lastRender=-1
+  function frame(now){
+    const dt=Math.min(.11,Math.max(0,(now-previous)/1000))
+    previous=now
+    if(state==='home'){
+      clock+=dt
+      if(now-lastRender>=32){view.menu(clock,p.stage);lastRender=now}
+    }else if(state==='race'){
+      accum+=dt
+      while(accum>=STEP&&!run.ended){
+        Slopes.tick(run)
+        accum-=STEP
+      }
+      processEvents()
+      view.race(run,dt)
+      hud()
+      audio.update(run,Snow.environment(run).theme)
+      if(run.ended)finish()
+    }
+    requestAnimationFrame(frame)
+  }
+  Art.ready.then(()=>{
+    Art.sheets()
+    all('[data-art]').forEach(el=>el.innerHTML=art(el.dataset.art))
+    all('[data-ui]').forEach(el=>el.innerHTML=icon(el.dataset.ui))
+    $('logo').src=Art.pics.logo.src
+    bind()
+    hide('loading')
+    home()
+    requestAnimationFrame(frame)
+  }).catch(err=>{
+    console.error(err)
+    $('loading').innerHTML='<b>雪场加载失败，请检查网络后重试</b><button class="action">重试</button>'
+    $('loading').querySelector('button').onclick=()=>location.reload()
+  })
+})()
