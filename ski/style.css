@@ -364,3 +364,21 @@ kbd{display:flex;align-items:center;justify-content:center;font-weight:700;min-w
 [data-demo]{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
 .lesson:has([data-demo="yeti"]){background:#e0fff3;box-shadow:inset 0 0 0 2px #51c9a0}
 .lesson:has([data-demo="yeti"]) b{color:#007962}
+
+/* Race controls track the pointer without easing in from their resting pose. */
+#play .controlBar button{transition:transform .055s ease-out,filter .055s ease-out}
+#play .controlBar button:is(:active,.pressed){transition:none;filter:brightness(1.15)}
+
+#stops{position:absolute;inset:0}
+#stops>span{position:absolute;top:50%;width:.76em;height:.76em;background:#066655;border:1.5px solid #fff;border-radius:.18em;transform:translate(-50%,-50%) rotate(45deg);box-shadow:0 1px 3px #0b497442}
+#stops>span.passed{background:#ffbf0c}
+#route{white-space:nowrap}
+.shelter-card{display:flex;align-items:center;flex-direction:column;gap:.35em;background:linear-gradient(#effcff,#c8eefd);padding:.82em;border-radius:1.15em;box-shadow:inset 0 0 0 2px #a4ddfa;color:#075f88}
+.shelter-card i{width:7em;height:6.1em}
+.shelter-card strong{font-size:1.65em}
+.shelter-note{padding:.35em .9em;border-radius:1em;color:#066050;background:#ccf7ef;font-size:.89em}
+#overlay[data-mode="rescue"] .choices{flex-wrap:wrap}
+@media(max-height:480px){.shelter-card{flex-direction:row;justify-content:center;gap:.8em}.shelter-card i{width:4.7em;height:4em}.shelter-card strong{font-size:1.2em}}
+
+
+#play.caught .controlBar,#play.caught .liveTools{opacity:0;transition:opacity .2s}

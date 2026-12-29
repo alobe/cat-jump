@@ -12,28 +12,21 @@
   const put=(id,v)=>{if($(id).textContent!==String(v))$(id).textContent=v}
   const hide=(id,h=true)=>{$(id).hidden=h}
   let state='boot',modal='',run=null,report=null,accum=0,previous=0,clock=0,focusBack,shopPage='machines',guidePage='moves'
-  let lastStatuses='',lastHint=null,lastPulse=-1,toastTimer,finishTimer
+  let lastStatuses='',lastHint=null,lastPulse=-1,lastLeg=-1,toastTimer,finishTimer,burial=0
   const held={jump:new Set(),duck:new Set()}
   const swipes=new Map()
-  // Fixed physics ticks do not always coincide with a display refresh. Sample
-  // only continuous motion between the last two ticks. Inputs, hits and scores
-  // are read from the current simulation immediately.
-  let from=null
-  const poseKeys=['x','y','v','spin','buried']
-  const jointKeys=['foot','stance','air','fall','depth','bank','wing','compression','pitch','deck','roll',
-    'drive','drill','stride','push','drift','accel','bump','carve']
-  function snapshot(s){
-    const a={motion:{},mode:s.mode,form:s.motion.form}
-    for(const k of poseKeys)a[k]=s[k]
-    for(const k of jointKeys)a.motion[k]=s.motion[k]
-    return a
-  }
-  function present(s,f){
-    if(!from||s.ended||from.mode!==s.mode||from.form!==s.motion.form||Math.abs(s.spin-from.spin)>.2)return s
-    const drawn={...s,motion:{...s.motion}}
-    for(const k of poseKeys)drawn[k]=Slopes.mix(from[k],s[k],f)
-    for(const k of jointKeys)drawn.motion[k]=Slopes.mix(from.motion[k],s.motion[k],f)
-    return drawn
+  // Display the last complete 120 Hz physics state immediately. Only advance
+  // positions by the sub-tick remainder. Contacts always use the simulation.
+  function present(s,dt){
+    if(dt<=0||s.ended)return s
+    const m=s.motion,x=Math.min(s.finish,s.x+s.v*dt),dx=x-s.x
+    const dy=Slopes.ground(x,s.stage)-Slopes.ground(s.x,s.stage)
+    const airborne=s.mode==='air'
+    const y=airborne?Math.min(Slopes.ground(x,s.stage),s.y+s.vy*dt+(s.machine==='glider'?dy:0))
+      :s.y+Math.tan(s.tilt)*dx
+    return {...s,x,y,time:s.time+dt,spin:Math.max(0,s.spin+s.spinSpeed*dt),
+      motion:{...m,drive:m.drive+dx*(airborne?.68:Math.hypot(1,Math.tan(s.tilt))),
+        stride:m.stride+dx/(airborne?334:181),foot:m.foot+dt*(3+s.v/63)}}
   }
   function toast(s,duration=1800){
     put('toast',s);hide('toast',false)
@@ -76,7 +69,7 @@
       const k=canvas.dataset.demo
       const gear=machines.includes(k)||k==='plain'
       const s=gear?Slopes.create(0,p.cat,1,k):null
-      if(s){s.items=[];s.finish=Infinity;s.machineTime=Infinity}
+      if(s){s.items=[];s.finish=Infinity;s.machineTime=Infinity;s.preview=true}
       return {canvas,c:canvas.getContext('2d'),k,s}
     })
     demoClock=0
@@ -125,6 +118,7 @@
     hide('overlay',false)
     $('overlay').dataset.mode=id
     if(dismiss)$('close').focus({preventScroll:true})
+    else if(id==='rescue')$('panel').querySelector('[data-go="continue"]').focus({preventScroll:true})
     else $('panel').querySelector('button:not([hidden])')?.focus({preventScroll:true})
   }
   function closeDialog(focus=true){
@@ -137,7 +131,8 @@
   }
   function dismiss(){
     if(!modal)return
-    if(modal==='end')home()
+    if(modal==='rescue')return
+    else if(modal==='end')home()
     else if(modal==='pause')resume()
     else if(state==='pause')pausePanel()
     else closeDialog()
@@ -159,9 +154,9 @@
         '<span class="landscape">'+art(Art.mountains[t.theme],'slice')+'<em class="tier lv'+i+'">'+t.difficulty+'</em>'+
         (i===3?'<strong>∞</strong>':'')+(i===p.stage?'<i class="selected">'+icon('tick')+'</i>':'')+'</span>'+
         '<span class="trail-info"><b>'+t.name+'</b><small>'+(i===3?'随机雪道':t.metres+' 米')+'</small>'+
-        '<span>'+t.desc+'</span>'+stars(r.stars)+'<small>最高分 '+fmt(r.score)+'</small></span></button>'
+        '<span>'+(i===3?'':Slopes.legs[i].length+' 段 · 约 '+(i+2)+' 分钟<br>')+t.desc+'</span>'+stars(r.stars)+'<small>最高分 '+fmt(r.score)+'</small></span></button>'
     }).join('')
-    showPanel('map','选择雪道','<div class="trail-grid">'+cards+'</div><p class="note">点选雪道后，回到大厅开始滑雪</p>','wide')
+    showPanel('map','选择雪道','<div class="trail-grid">'+cards+'</div><p class="note">经过补给站会补充护盾，每站可续滑一次。无尽雪境没有补给站。</p>','wide')
   }
   function tabs(group,picked,list){
     return '<div class="tabs">'+Object.entries(list).map(([id,label])=>'<button data-'+group+'="'+id+'" aria-pressed="'+(id===picked)+'">'+label+'</button>').join('')+'</div>'
@@ -213,7 +208,7 @@
         ['bolt','猫咪绝招','收集金币和完成特技蓄能。满能量时点闪电或按 F。绝招会替换当前载具。'],
         ['white','白色长毛猫',cats[0].detail],
         ['silver','银虎斑',cats[1].detail],
-        ['mountain','甩开雪崩','摔倒时连点跳跃键快速起身。雪崩追上就结束。按 P 或 Esc 暂停。']
+        ['mountain','甩开雪崩','摔倒后连点起身。被追上时，可回最近的补给站续滑一次。无尽模式除外。按 P 或 Esc 暂停。']
       ],
       mobs:[
         ['spike','荆刺球','会竖起尖刺，蜷成一团滚来。等它开始滚动再跳过。'],
@@ -249,23 +244,26 @@
     hide('play');hide('home',false);hide('toast')
     view.menu(clock,p.stage)
   }
-  function start(stage=p.stage){
+  function start(stage=p.stage,continued=null){
     if(state==='boot')return
     clearTimeout(finishTimer);resetInput();closeDialog(false)
     document.activeElement?.blur()
     p.stage=stage;Locker.save()
-    state='race';accum=0;from=null;previous=performance.now()
-    lastStatuses='';lastHint=null;lastPulse=-1
+    state='race';accum=0;previous=performance.now()
+    $('play').classList.remove('caught')
+    lastStatuses='';lastHint=null;lastPulse=lastLeg=-1;burial=0
     $('statuses').replaceChildren()
-    report=null;run=Slopes.create(stage,p.cat,Date.now(),p.starter)
+    report=null;run=continued||Slopes.create(stage,p.cat,Date.now(),p.starter)
     view.reset(p.board)
     hide('home');hide('toast');hide('play',false)
     put('skillName',cats[run.cat].skill)
-    put('route',tracks[stage].name)
+    $('stops').innerHTML=(Slopes.legs[stage]||[]).slice(1).map(stop=>
+      '<span style="left:'+stop.at*100/tracks[stage].metres+'%"></span>').join('')
     $('progress').classList.toggle('infinite',stage===3)
     $('skill').classList.toggle('turquoise',p.cat===1)
     processEvents();hud()
     view.race(run)
+    previous=performance.now()
     audio.play(true);audio.event('start')
   }
   function pause(){
@@ -276,9 +274,11 @@
   }
   function pausePanel(){
     const title=tracks[run.stage].name+' · '+Math.floor(run.x/M)+' 米'
+    const camp=run.checkpoint?Slopes.legs[run.stage][run.leg]:null
+    const shelter=camp?'<p class="shelter-note">可从 '+camp.name+' · '+camp.at+' 米续滑一次</p>':''
     const objectives=targetLabels(run.stage)
     const tags=Slopes.medals(run).map((got,i)=>'<span class="goal '+(got?'gold':'')+'">'+art('star')+objectives[i]+'</span>').join('')
-    showPanel('pause','休息一下','<p class="caption">'+title+'</p><div class="pause-goals">'+tags+'</div>'+
+    showPanel('pause','休息一下','<p class="caption">'+title+'</p>'+shelter+'<div class="pause-goals">'+tags+'</div>'+
       '<div class="pause-actions">'+button('resume','继续滑雪','action','go')+
       '<div class="row">'+button('retry','重新开始','flat','retry')+button('quit','返回大厅','flat','home')+'</div></div>'+
       '<div class="choices foot">'+button('sound','声音设置','linkButton','audio')+button('help','滑雪指南','linkButton','help')+'</div>')
@@ -287,15 +287,41 @@
     if(state!=='pause')return
     closeDialog(false)
     document.activeElement?.blur()
-    previous=performance.now();accum=0;from=null
+    previous=performance.now();accum=0
     state='race';audio.play(true)
   }
   function finish(){
     if(state!=='race'||report)return
-    report=Locker.result(run)
-    state='finished';resetInput()
+    resetInput()
     audio.play(false)
-    finishTimer=setTimeout(resultPanel,310)
+    if(run.ended==='caught'){
+      state='buried'
+      $('play').inert=true
+      $('play').classList.add('caught')
+      hide('hint');hide('tumble');hide('chain')
+      // The finish panel still opens if the tab is throttled in the background.
+      finishTimer=setTimeout(resolveCatch,1200)
+    }else{
+      state='finished';report=Locker.result(run)
+      finishTimer=setTimeout(resultPanel,310)
+    }
+  }
+  function settle(){
+    if(!run||report)return
+    state='finished';report=Locker.result(run)
+    resultPanel()
+  }
+  function resolveCatch(){
+    if(state!=='buried')return
+    clearTimeout(finishTimer)
+    if(!run.checkpoint){settle();return}
+    state='rescue'
+    const {leg,bank}=run.checkpoint
+    const camp=Slopes.legs[run.stage][leg]
+    showPanel('rescue','雪崩追上来了',
+      '<div class="shelter-card"><i>'+art('chalet')+'</i><span>补给站 '+leg+' · '+camp.name+'</span><strong>'+fmt(camp.at)+' 米</strong></div>'+
+      '<p class="note">从这里续滑一次，保留到站时的 '+fmt(bank.coins)+' 枚爪印币和 '+bank.flips+' 次空翻。<br>直接结算可领取本次全部奖励。</p>'+
+      '<div class="choices">'+button('settle','结算成绩','flat')+button('continue','从补给站续滑','action','go')+'</div>','',false)
   }
   function resultPanel(){
     if(!report||state!=='finished')return
@@ -370,11 +396,17 @@
   }
   function hud(){
     const s=run,metres=Math.floor(s.x/M)
+    if(lastLeg!==s.leg){
+      const route=Slopes.legs[s.stage]
+      lastLeg=s.leg
+      put('route',route?(s.leg+1)+'/'+route.length+' '+route[s.leg].name:tracks[s.stage].name)
+      all('#stops span').forEach((el,i)=>el.classList.toggle('passed',i<s.leg))
+    }
     put('score',fmt(s.score));put('earned',s.coins)
     put('metres',s.stage===3?metres+' 米':metres+' / '+tracks[s.stage].metres+' 米')
     $('progressLine').style.transform='scaleX('+Math.min(1,s.x/s.finish)+')'
     put('gap',Math.ceil(s.lead)+' 米')
-    $('avalanche').classList.toggle('hot',s.lead<22)
+    $('avalanche').classList.toggle('hot',s.lead<14)
     put('speed',Math.round(s.v*3.6/M)+' km/h')
     const tags=(s.shield?'shield ':'')+(s.power?'power ':s.machine?s.machine+' ':s.ride?'yeti ':s.boost?'bolt ':'')
     if(tags!==lastStatuses){
@@ -429,7 +461,7 @@
       held[k].clear()
       $(k).classList.remove('pressed')
     }
-    if(run){run.jumpHeld=false;run.duck=false;run.jumpBuffer=0;run.released=true}
+    if(run){run.jumpHeld=false;run.duck=run.drop=false;run.jumpBuffer=0;run.released=true}
   }
   function ability(){
     if(state!=='race')return
@@ -452,13 +484,19 @@
       shop:()=>{shopPage='machines';workshop()},skill:ability
     }
     const byAction={
-      resume,quit:home,retry:()=>start(run.stage),next:()=>start(run.stage+1),dismiss,
+      resume,quit:home,settle,
+      continue:()=>{
+        const fresh=Slopes.continueFromCamp(run)
+        if(fresh)start(run.stage,fresh)
+      },
+      retry:()=>start(run.stage),next:()=>start(run.stage+1),dismiss,
       sound,help:byID.help,boards:byID.wallet
     }
     document.addEventListener('click',e=>{
       if(e.target===$('overlay')){if(modal!=='end')dismiss();return}
       const b=e.target.closest('button')
       if(!b||b.inert||b.closest('[hidden]'))return
+      if(b.id==='skill'&&e.detail>0)return
       if(['jump','duck'].includes(b.id)){
         if(e.detail===0){press(b.id,'access',true);press(b.id,'access',false)}
         return
@@ -492,6 +530,10 @@
     $('play').addEventListener('pointerdown',e=>{
       if(state!=='race'||e.button!==0)return
       const button=e.target.closest('button')
+      if(button?.id==='skill'){
+        e.preventDefault();audio.touch();ability()
+        return
+      }
       if(button&&!['jump','duck'].includes(button.id))return
       e.preventDefault()
       audio.touch()
@@ -504,7 +546,7 @@
       const swipe=swipes.get(e.pointerId)
       if(!swipe||state!=='race')return
       const dy=e.clientY-swipe.y
-      const threshold=Math.min(48,Math.max(28,innerHeight*.058))
+      const threshold=Math.min(23,Math.max(15,innerHeight*.027))
       const next=dy>=threshold?'duck':dy<=-threshold?'jump':null
       if(!next||next===swipe.key)return
       press(swipe.key,e.pointerId,false)
@@ -558,7 +600,7 @@
     const resize=()=>{
       view.resize()
       if(state==='home')view.menu(clock,p.stage)
-      if(run)view.race(run)
+      if(run)view.race(run,0,burial)
     }
     window.addEventListener('resize',resize)
     window.addEventListener('blur',pause)
@@ -587,15 +629,18 @@
     if(state==='home'){
       clock+=dt
       if(now-lastRender>=32){view.menu(clock,p.stage);lastRender=now}
+    }else if(state==='buried'){
+      burial=Math.min(.92,burial+dt)
+      view.race(run,dt,burial)
+      if(burial>=.92)resolveCatch()
     }else if(state==='race'){
       accum+=dt
       while(accum>=STEP&&!run.ended){
-        if(accum<2*STEP)from=snapshot(run)
         Slopes.tick(run)
         accum-=STEP
       }
       processEvents()
-      view.race(present(run,accum/STEP),dt)
+      view.race(present(run,accum),dt)
       hud()
       audio.update(run,Snow.environment(run).theme)
       if(run.ended)finish()
@@ -608,6 +653,10 @@
     all('[data-ui]').forEach(el=>el.innerHTML=icon(el.dataset.ui))
     $('logo').src=Art.pics.logo.src
     bind()
+    // Prime the scene textures before enabling Start. Browsers can defer
+    // WebP upload and raster work until the first draw, even after decode().
+    view.race(Slopes.create(p.stage,p.cat,1,p.starter))
+    view.reset(p.board)
     hide('loading')
     home()
     requestAnimationFrame(frame)

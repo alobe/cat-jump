@@ -5,15 +5,16 @@ const Slopes=(()=>{
   const M=15, STEP=1/120, TURN=2*Math.PI
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
   const mix=(a,b,n)=>a+(b-a)*n
+  const grade=stage=>.205+(stage===3?1.4:stage)*.035
 
   const cats=[
     {name:'白色长毛猫',short:'白猫',skill:'踏云飞翔',passive:'空翻更快',color:'#fb432d',detail:'空中转得更快。发动踏云飞翔，飞越障碍并吸收沿途金币。'},
     {name:'银虎斑',short:'银虎斑',skill:'破冰冲撞',passive:'自带护盾',color:'#00b2ab',detail:'开局自带一层护盾。发动破冰冲撞，加速撞碎障碍和小怪。'}
   ]
   const tracks=[
-    {name:'晴雪松林',difficulty:'初级',metres:1160,flip:3,coin:65,theme:0,desc:'穿过松林和小镇，跟着金币练习起跳。'},
-    {name:'落日峡谷',difficulty:'中级',metres:1580,flip:6,coin:100,theme:1,desc:'借跳台跨过峡谷，留心雪地里的动静。'},
-    {name:'极光冰川',difficulty:'高级',metres:1960,flip:9,coin:130,theme:2,desc:'连续冰棱和低飞蝙蝠考验你的落地节奏。'},
+    {name:'晴雪松林',difficulty:'初级',metres:3600,flip:8,coin:180,theme:0,desc:'穿过松林和小镇，跟着金币练习起跳。'},
+    {name:'落日峡谷',difficulty:'中级',metres:5400,flip:14,coin:300,theme:1,desc:'借跳台跨过峡谷，留心雪地里的动静。'},
+    {name:'极光冰川',difficulty:'高级',metres:7200,flip:20,coin:430,theme:2,desc:'连续冰棱和低飞蝙蝠考验你的落地节奏。'},
     {name:'无尽雪境',difficulty:'无尽',metres:Infinity,theme:0,desc:'随机雪道，昼夜轮换。甩开越来越快的雪崩。'}
   ]
   const vehicles={
@@ -41,7 +42,134 @@ const Slopes=(()=>{
     '16:flat 66:log 119:mole 172:jelly 236:ramp 301:monkey 345:glider 385:ice 432:fox 481:mole 543:bat 590:bunny 636:rail 696:shield 740:fox 796:monkey 843:ice 885:yeti 931:log 973:spike 1030:jelly 1077:ice 1123:ramp 1196:mole 1245:drill 1291:rock 1331:ice 1373:spike 1439:bat 1483:fox 1532:bunny',
     '18:flat 69:ice 112:bat 152:fox 195:ramp 257:mole 294:jelly 339:drill 378:ice 415:monkey 453:spike 497:log 552:bunny 593:rail 666:mole 704:bat 733:shield 777:monkey 821:fox 866:sled 899:ice 934:spike 969:mole 1004:rock 1041:fox 1094:jelly 1135:bunny 1177:ramp 1236:bat 1275:glider 1313:ice 1352:monkey 1392:rock 1436:spike 1486:fox 1528:bat 1570:mole 1618:yeti 1650:ice 1686:monkey 1722:log 1778:jelly 1819:bunny 1862:fox 1903:ice'
   ]
+  // Authored legs start just beyond a shelter. Coordinates are metres from
+  // that shelter, so intermediate starts and complete runs use the same route.
+  const legs=[
+    [
+      [0,'日照林道','grove',0,courses[0]],
+      [1200,'松果小镇','village',0,
+       '15:flat 73:bunny 137:log 193:bat 254:rail 322:shield 372:fox 430:spike 492:ramp 565:glider 613:rock 666:log 714:spike 799:jelly 863:mole 924:bolt 989:rail 1058:bat 1117:rock 1161:flat'],
+      [2400,'夕照山脊','ridge',1,
+       '14:flat 71:fox 126:bat 181:ramp 253:bunny 317:yeti 365:log 412:spike 473:shield 529:jelly 587:log 646:sled 695:ice 741:mole 783:rock 830:fox 898:rail 963:bat 1018:spike 1077:ramp 1155:flat']
+    ],
+    [
+      [0,'晚霞谷口','ravine',1,courses[1]],
+      [1600,'石桥旧道','village',1,
+       '16:flat 65:bat 114:rail 177:bunny 224:fox 273:monkey 321:shield 365:ice 414:bat 463:ramp 530:sled 580:fox 626:ice 667:log 711:spike 775:rail 836:mole 882:jelly 931:bolt 981:rock 1031:bunny 1082:bat 1132:ramp 1200:flat'],
+      [2850,'蓝冰隧道','ice',1,
+       '14:flat 68:monkey 120:fox 172:spike 224:bat 269:drill 318:ice 361:rock 403:monkey 444:spike 524:bunny 581:rail 646:jelly 694:mole 746:shield 789:ice 841:ramp 911:yeti 960:fox 1006:log 1069:bat 1115:spike 1163:ice 1214:flat'],
+      [4100,'星光垭口','ridge',2,
+       '17:flat 71:jelly 119:fox 166:rail 227:bunny 281:ramp 348:glider 395:ice 443:mole 488:fox 552:bat 606:bolt 655:monkey 702:rock 753:rail 822:mole 873:bunny 926:jelly 978:sled 1023:ice 1065:spike 1108:fox 1153:monkey 1213:ramp 1279:flat']
+    ],
+    [
+      [0,'极光冰湖','ice',2,courses[2]],
+      [2000,'霜松哨站','village',2,
+       '15:flat 63:fox 107:bat 148:spike 191:ramp 259:monkey 302:shield 341:rail 402:jelly 443:ice 487:bunny 535:drill 579:ice 620:monkey 661:spike 703:rock 777:bat 823:mole 868:ramp 935:yeti 976:ice 1019:fox 1076:spike 1119:bolt 1160:bunny 1207:bat 1261:flat'],
+      [3300,'极夜飞谷','ravine',2,
+       '16:flat 53:rail 137:bunny 190:bat 242:glider 306:ice 353:spike 399:log 471:jelly 516:bolt 559:ramp 625:mole 670:bat 712:ice 759:sled 806:fox 849:spike 893:rock 937:monkey 996:rail 1080:mole 1136:bat 1195:fox 1258:flat'],
+      [4600,'冰瀑长坡','ice',2,
+       '17:flat 63:monkey 107:spike 153:bat 195:fox 238:rail 302:ice 347:yeti 390:rock 430:mole 490:shield 535:jelly 579:ramp 648:drill 694:ice 733:monkey 774:log 818:spike 890:bunny 938:bat 982:fox 1024:rail 1088:jelly 1133:mole 1181:ramp 1256:flat'],
+      [5900,'星河之巅','ridge',2,
+       '15:flat 60:bat 104:ice 149:jelly 192:monkey 238:ramp 304:glider 350:ice 396:rock 439:fox 503:rail 589:spike 634:bat 679:shield 709:bunny 755:monkey 798:sled 844:ice 885:fox 927:spike 966:mole 1038:jelly 1085:ice 1130:fox 1176:ramp 1250:flat']
+    ]
+  ].map(route=>route.map(([at,name,region,sky,pattern])=>({at,name,region,sky,pattern})))
+
+  function legIndex(x,stage){
+    if(stage===3)return 0
+    const route=legs[stage]
+    let i=route.length-1
+    while(i>0&&route[i].at*M>x)i--
+    return i
+  }
+  function buildLeg(s,index){
+    const part=legs[s.stage][index]
+    for(const token of part.pattern.split(' ')){
+      const [pos,kind]=token.split(':')
+      section(s,kind,(part.at+Number(pos))*M)
+    }
+    s.built=index
+  }
+  function courseWindow(s){
+    if(s.stage===3){
+      while(s.cursor<s.x+4700)nextEndless(s)
+    }else{
+      const route=legs[s.stage]
+      while(s.built+1<route.length&&s.x+4100>route[s.built+1].at*M)buildLeg(s,s.built+1)
+    }
+    if(s.x>=s.pruneAt){
+      s.items=s.items.filter(o=>o.x+970>s.x)
+      s.pruneAt=s.x+720
+    }
+  }
   // Animation lives on the same fixed clock as collision. Nothing advances when paused.
+  function newSlide(stage){
+    return {speed:[306,336,362,346][stage],distance:0,energy:.32,pressure:0,brake:0}
+  }
+  // The front moves in world space with inertia. A steep chute lets it gather
+  // speed, while an apron of flatter snow slows the dense part of the flow.
+  function advanceSlide(s,dt,travel){
+    const a=s.slide,level=s.stage
+    const front=s.x-travel-s.lead*M
+    const slopeHere=(ground(front+38,level)-ground(front-152,level))/190
+    const incline=slopeHere-grade(level)
+    const base=level===3?350+Math.min(323,s.time*1.54):[304,333,362][level]
+    // Powder disperses close to the skier. A long, unobstructed runout lets
+    // the front gather more snow, without ever moving it backward or teleporting.
+    const catchUp=Math.max(0,s.lead-19)*6.35
+    const drag=Math.max(0,15-s.lead)*3.9
+    const target=base+catchUp-drag+incline*104-a.brake*78
+    a.speed=mix(a.speed,target,1-Math.exp(-dt*1.32))
+    a.brake=Math.max(0,a.brake-.5*dt)
+    const advance=a.speed*dt
+    a.distance+=advance
+    s.lead=clamp(s.lead+(travel-advance)/M,0,78)
+    const relative=a.speed-s.v
+    a.energy=mix(a.energy,clamp(.38+incline*.88+(a.speed-350)/408,.08,1),1-Math.exp(-dt*3))
+    a.pressure=clamp(1-s.lead/36,0,1)
+    if(relative>40&&s.lead<15&&!a.alert){
+      a.alert=true
+      emit(s,'danger')
+    }else if(s.lead>=22)a.alert=false
+  }
+
+  const carried=['time','coins','bonus','score','flips','grinds','smash','rings','gems',
+    'bounces','parries','canopies','maxCombo','mounts','crashes','continues','charge']
+  function reachShelter(s){
+    const n=s.leg+1
+    if(s.stage===3||!legs[s.stage][n]||s.x<legs[s.stage][n].at*M)return
+    s.leg=n
+    s.slide.brake=1
+    s.shield=true
+    energy(s,28)
+    const bank={}
+    for(const k of carried)bank[k]=s[k]
+    s.checkpoint={leg:n,bank}
+    emit(s,'camp',{leg:n})
+  }
+  // No results are banked until the player settles the run. Returning to a
+  // shelter restores the earned totals there and spends that shelter's retry.
+  function continueFromCamp(previous){
+    if(!previous?.checkpoint||previous.ended!=='caught')return null
+    const {leg,bank}=previous.checkpoint
+    previous.checkpoint=null
+    const s=create(previous.stage,previous.cat,previous.seed)
+    Object.assign(s,bank)
+    s.leg=leg
+    s.continues++
+    s.items=[]
+    s.x=legs[s.stage][leg].at*M
+    s.y=ground(s.x,s.stage)
+    s.tilt=Math.atan(slope(s.x,s.stage))
+    s.score=Math.floor(s.x/M)+s.bonus
+    s.shield=true
+    s.invuln=1
+    s.slide.brake=1
+    s.charge=Math.max(28,s.charge)
+    buildLeg(s,leg)
+    emit(s,'resumeCamp')
+    return s
+  }
+
   function newMotion(form){
     return {
       form,prior:form,switchAt:-2,stance:0,air:0,fall:0,depth:0,bank:0,wing:0,
@@ -75,13 +203,13 @@ const Slopes=(()=>{
     const airTilt=inAir?clamp(relativeV/1620,-.40,.32):0
     const curve=onSnow?clamp(-slopeSpeed,-1,1):0
     const respond=(k,v,rate)=>{m[k]=mix(m[k],v,1-Math.exp(-rate*dt))}
-    respond('stance',s.duck?1:0,s.duck?21:12)
+    respond('stance',s.duck?1:0,s.duck?34:26)
     respond('fall',fall?1:0,fall?13:10)
-    respond('air',inAir?1:0,inAir?14:22)
-    spring(m,'depth',s.buried,598,42,dt)
+    respond('air',inAir?1:0,inAir?25:26)
+    spring(m,'depth',s.buried,920,49,dt)
     if(m.depth<.0005&&s.buried===0)m.depth=m.depthV=0
     respond('accel',clamp((s.v-prevSpeed)/dt/510,-1,1),10)
-    respond('bank',flying?(s.duck?1:s.jumpHeld?-1:.25):0,7.5)
+    respond('bank',flying?(s.duck?1:s.jumpHeld?-1:.17):0,19)
     respond('wing',flying?1:0,11)
     respond('drift',inAir?clamp(relativeV/580,-1,1):0,15)
     spring(m,'compression',curve*.16,355,21,dt)
@@ -92,7 +220,7 @@ const Slopes=(()=>{
     spring(m,'deck',onSnow||s.mode==='rail'?s.tilt-Math.atan(actualSlope):0,675,43,dt)
     spring(m,'roll',0,675,42,dt)
     const pitch=flying?m.bank*.24:inAir?airTilt:0
-    spring(m,'pitch',pitch,431,34,dt)
+    spring(m,'pitch',pitch,flying?830:550,flying?43:37,dt)
     m.drive+=stride*(onSnow?Math.hypot(1,actualSlope):.68)
     m.drill+=dt*(s.buried>.2?23:12)
     m.stride+=stride/(onSnow?181:334)
@@ -101,7 +229,15 @@ const Slopes=(()=>{
 
   function ground(x,level){
     const a=level===3?1.4:level
-    return (.205+a*.035)*x+Math.sin(x/375+a)*86+Math.sin(x/171-.75)*31+Math.sin(x/89+.5)*5
+    let undulation=0
+    if(level!==3&&x>legs[level][1].at*M){
+      const i=legIndex(x,level),part=legs[level][i]
+      const edge=Math.min(x-part.at*M,(legs[level][i+1]?.at??tracks[level].metres)*M-x)
+      const blend=Math.sin(clamp(edge/1580,0,1)*Math.PI*.5)**2
+      const variation=part.region==='ridge'?57:part.region==='ravine'?48:part.region==='village'?22:36
+      undulation=blend*(Math.sin(x/512+i)*variation+Math.sin(x/218-i)*11)
+    }
+    return undulation+grade(level)*x+Math.sin(x/375+a)*86+Math.sin(x/171-.75)*31+Math.sin(x/89+.5)*5
   }
   const slope=(x,level)=>(ground(x+8,level)-ground(x-8,level))/16
   function railY(o,x,level){
@@ -233,19 +369,17 @@ const Slopes=(()=>{
     const s={
       motion:newMotion(machines.includes(starter)?starter:'plain'),spinSpeed:0,parries:0,canopies:0,
       machine:null,machineTime:0,buried:0,flightTarget:0,mounts:0,rings:0,gems:0,bounces:0,
+      leg:0,built:0,pruneAt:980,checkpoint:null,continues:0,
       stage,cat,seed:seed>>>0,cursor:18*M,count:0,lastKind:'',finish:tracks[stage].metres*M,
       x:0,y:ground(0,stage),v:285+stage*16,vy:0,tilt:Math.atan(slope(0,stage)),time:0,
       mode:'ground',rail:null,airTime:0,fallTime:0,landing:0,spin:0,turns:0,released:false,
-      jumpHeld:false,duck:false,jumpBuffer:0,grace:0,shield:cat===1,charge:20,
-      boost:0,power:0,ride:0,invuln:0,lead:stage===0?63:54,crashes:0,recoveries:0,
+      jumpHeld:false,duck:false,drop:false,tucked:false,thrust:0,jumpBuffer:0,grace:0,shield:cat===1,charge:20,
+      boost:0,power:0,ride:0,invuln:0,lead:[30,28,26,30][stage],slide:newSlide(stage),crashes:0,recoveries:0,
       score:0,bonus:0,coins:0,flips:0,grinds:0,smash:0,combo:0,maxCombo:0,chainTime:0,
       ended:'',events:[],items:[]
     }
     if(stage===3){while(s.cursor<5000)nextEndless(s)}
-    else for(const token of courses[stage].split(' ')){
-      const [pos,kind]=token.split(':')
-      section(s,kind,Number(pos)*M)
-    }
+    else buildLeg(s,0)
     if(machines.includes(starter)){
       bonusRoute(s,starter,0)
       mount(s,starter)
@@ -267,6 +401,9 @@ const Slopes=(()=>{
     emit(s,'style',{title,add})
   }
   function takeoff(s,strength,event){
+    // A held downhill tuck carries speed into a jump. Only a fresh press
+    // in the air is a command to drive the board back down.
+    s.drop=false;s.tucked=false
     s.motion.liftAt=s.time
     s.motion.compressionV-=6
     s.spinSpeed=0
@@ -311,7 +448,11 @@ const Slopes=(()=>{
     }else{
       s.released=false
       if(s.grace>0){s.grace=0;s.vy-=85}
-      else if(s.vy>0&&ground(s.x,s.stage)-s.y<76)s.jumpBuffer=.148
+      else{
+        const closing=s.vy-s.v*slope(s.x,s.stage)
+        const height=ground(s.x,s.stage)-s.y
+        if(closing>0&&height<Math.min(128,closing*.162+18))s.jumpBuffer=.181
+      }
     }
   }
   function duck(s,on){
@@ -328,7 +469,14 @@ const Slopes=(()=>{
       }
     }
     s.duck=on
-    if(on&&s.mode==='air'){s.released=true;s.jumpBuffer=0}
+    s.drop=on&&s.mode==='air'&&s.machine!=='glider'
+    if(s.drop){
+      if(!s.tucked&&!(s.power&&!s.cat)){
+        s.vy+=clamp(112-s.vy*.29,45,265)
+        s.tucked=true
+      }
+      s.released=true;s.jumpBuffer=0
+    }
   }
   function power(s){
     if(s.ended||s.charge<100||s.power>0)return false
@@ -356,14 +504,13 @@ const Slopes=(()=>{
     s.motion.slamAt=s.time
     s.motion.roll=s.motion.rollV=0
     s.crashes++
-    s.lead-=s.stage===0?7:9
-    s.v=113
+    s.v=113;s.thrust=0
     s.combo=s.chainTime=s.boost=0
     s.mode='fallen'
     s.rail=null
     s.fallTime=1.55
     s.y=ground(s.x,s.stage)
-    s.spin=s.turns=s.vy=s.jumpBuffer=0
+    s.spinSpeed=s.spin=s.turns=s.vy=s.jumpBuffer=0
     s.recoveries=0
     emit(s,'fall',{reason})
   }
@@ -402,17 +549,21 @@ const Slopes=(()=>{
       combo(s,90,'雪轨滑行')
       emit(s,'grind')
     }
-    if(s.jumpBuffer>0&&!s.duck)takeoff(s,550,'jump')
+    if(s.jumpBuffer>0&&!s.drop)takeoff(s,550,'jump')
   }
   function airborne(s,dt,g,baseTilt){
     s.airTime+=dt
     const flying=s.power>0&&s.cat===0
     if(s.machine==='glider'){
-      s.flightTarget=clamp(s.flightTarget+(s.duck?-420:s.jumpHeld?276:s.airTime<.78?0:-94)*dt,39,247)
+      const wish=s.duck?-445:s.jumpHeld?308:s.airTime<.78?0:-94
+      const old=s.flightTarget
+      s.flightTarget=clamp(old+wish*dt,39,247)
       const h=ground(s.x-s.v*dt,s.stage)-s.y
-      // Use the wing's actual vertical speed rather than teleporting to a new
-      // altitude. The control bar sets a target and the craft banks into it.
-      s.vy+=((h-s.flightTarget)*94-s.vy*17.3)*dt
+      // Feed the requested climb rate straight into the controls. Height error
+      // corrects residual drift instead of delaying the start of every turn.
+      const targetVy=(old-s.flightTarget)/dt
+      const correction=clamp((h-old)*11,-695,540)
+      s.vy=mix(s.vy,targetVy+correction,1-Math.exp(-dt*34))
       s.y=g-clamp(h-s.vy*dt,0,252)
       s.tilt=clamp(baseTilt*.28+s.vy*.00073,-.27,.3)
       s.spin=0
@@ -421,22 +572,22 @@ const Slopes=(()=>{
     if(flying){
       const target=s.power>3.8?186:201+Math.sin(s.time*4)*23
       s.vy+=((g-target-s.y)*32+((g-ground(s.x-s.v*dt,s.stage))/dt-s.vy)*10)*dt
-    }else s.vy+=dt*(s.duck?2510:1320)
+    }else s.vy+=dt*(s.drop?2760:1320)
     const prev=s.y
     s.y+=s.vy*dt
     const clear=g-s.y
     const fraction=s.spin%1
-    const active=s.jumpHeld&&!s.released&&!s.duck&&s.airTime>.145
+    const active=s.jumpHeld&&!s.released&&!s.drop&&s.airTime>.083
     // Build angular momentum. Near a safe landing, smoothly brake towards the
     // nearest full turn. Holding down tucks the legs and speeds up that recovery.
     const turning=active&&(s.spin<.93||fraction>.07&&fraction<.93||clear>138&&s.vy<95||flying&&s.power>.5)
     if(turning){
-      s.spinSpeed=mix(s.spinSpeed,s.cat===0?1.96:1.81,1-Math.exp(-dt*20))
+      s.spinSpeed=mix(s.spinSpeed,s.cat===0?1.94:1.80,1-Math.exp(-dt*34))
       s.spin+=s.spinSpeed*dt
     }else{
       const delta=Math.round(s.spin)-s.spin
-      const top=s.duck?3.9:2.45
-      s.spinSpeed=mix(s.spinSpeed,clamp(delta*(s.duck?27:17),-top,top),1-Math.exp(-dt*(s.duck?48:31)))
+      const top=s.drop?4.25:2.92
+      s.spinSpeed=mix(s.spinSpeed,clamp(delta*(s.drop?32:23),-top,top),1-Math.exp(-dt*(s.drop?55:43)))
       const step=s.spinSpeed*dt
       if(Math.abs(delta)<.001||step*delta>0&&Math.abs(step)>=Math.abs(delta)){
         s.spin=Math.round(s.spin);s.spinSpeed=0
@@ -644,7 +795,7 @@ const Slopes=(()=>{
       if(!s.machineTime)dismount(s)
       if(s.machine==='drill'){
         const diving=s.duck&&s.mode==='ground'
-        s.buried=clamp(s.buried+(diving?dt*5:-dt*8),0,1)
+        s.buried=clamp(s.buried+(diving?dt*10:-dt*15),0,1)
       }
     }
     const prevSpeed=s.v
@@ -658,11 +809,17 @@ const Slopes=(()=>{
       const vehicleSpeed=s.machine==='glider'?444:s.machine==='sled'?466:s.machine==='drill'?405:0
       const target=s.power>0?(s.cat===1?583:517):s.ride>0?495:vehicleSpeed|| (s.boost>0?490:345+Math.min(s.stage,2)*19)
       const extra=s.stage===3?Math.min(126,s.time*.76):0
-      const acceleration=(target+extra+(s.duck?70:0)-s.v)*(fast?3:1.62)
-      s.v+=dt*(acceleration+(s.mode==='ground'?315*(sl-.16):s.mode==='rail'?106:0))
+      // Throttle is a reversible speed contribution, not a stackable tap bonus.
+      const engine=fast?3:1.62
+      const desired=s.duck?(s.machine==='sled'?94:70):0
+      const impulse=(desired-s.thrust)*(1-Math.exp(-dt*(desired?12:6)))
+      const acceleration=(target+extra+s.thrust-s.v)*engine
+      s.thrust+=impulse
+      s.v+=impulse+dt*(acceleration+(s.mode==='ground'?315*(sl-.16):s.mode==='rail'?106:0))
       s.v=clamp(s.v,235,658)
     }
-    s.x+=dt*(s.v+prevSpeed)*.5
+    const travel=dt*(s.v+prevSpeed)*.5
+    s.x+=travel
     const g=ground(s.x,s.stage),baseTilt=Math.atan(slope(s.x,s.stage))
     if(s.mode==='fallen'){
       s.y=g
@@ -682,17 +839,14 @@ const Slopes=(()=>{
       s.tilt=Math.atan((railY(r,s.x+4,s.stage)-railY(r,s.x-4,s.stage))/8)
       if(s.x>=r.x+r.w)takeoff(s,344,'railEnd')
     }else airborne(s,dt,g,baseTilt)
-    if(s.stage===3&&s.cursor<s.x+4700){
-      s.items=s.items.filter(o=>o.x+750>s.x)
-      nextEndless(s)
-    }
+    if(s.preview){updateMotion(s,dt,prevSpeed);return}
+    courseWindow(s)
     creatures(s,dt)
     for(const item of s.items)interact(s,item)
     updateMotion(s,dt,prevSpeed)
-    const pursuit=s.stage===3?359+Math.min(297,s.time*1.53):[313,352,394][s.stage]
-    const relative=(s.v-pursuit)/M
-    s.lead=clamp(s.lead+dt*(relative<0?relative:relative*.42),0,78)
+    advanceSlide(s,dt,travel)
     s.score=Math.floor(Math.min(s.finish,s.x)/M)+s.bonus
+    reachShelter(s)
     if(s.x>=s.finish){
       s.ended='finish'
       s.x=s.finish
@@ -704,6 +858,6 @@ const Slopes=(()=>{
     const t=tracks[s.stage]
     return [s.ended==='finish',s.flips>=t.flip,s.coins>=t.coin]
   }
-  return {create,tick,jump,duck,power,canCounter,incoming,ground,slope,pose,railY,medals,tracks,cats,vehicles,machines,objects,dangers,M,STEP,clamp,mix}
+  return {create,continueFromCamp,tick,jump,duck,power,canCounter,incoming,grade,ground,slope,pose,railY,medals,tracks,legs,legIndex,cats,vehicles,machines,objects,dangers,M,STEP,clamp,mix}
 })()
 if(typeof module!=='undefined'&&module.exports)module.exports=Slopes

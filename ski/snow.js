@@ -123,9 +123,12 @@ const Snow=(()=>{
   }
 
   function environment(s){
-    const era=s.stage===3?s.x/(620*M):s.stage
-    const theme=Math.floor(era)%3
-    const fade=s.stage===3?clamp((era%1-.91)/.09,0,1):0
+    if(s.stage===3){
+      const era=s.x/(620*M)
+      return {theme:Math.floor(era)%3,fade:clamp((era%1-.91)/.09,0,1)}
+    }
+    const route=Slopes.legs[s.stage],theme=route[s.leg].sky,next=route[s.leg+1]
+    const fade=next&&next.sky!==theme?clamp(1-(next.at-s.x/M)/110,0,1):0
     return {theme,fade}
   }
   // Cache the static sky/haze and the snow texture/gradient per light setting.
@@ -154,12 +157,12 @@ const Snow=(()=>{
       c.fillStyle=haze;c.fillRect(0,H*.30,sw,H*.7)
     })
     const pw=1150
-    const powder=surface(pw,H,Math.min(v.pixel,1.35),c=>{
+    const powder=surface(pw,H+460,Math.min(v.pixel,1.19),c=>{
       const grad=c.createLinearGradient(0,H*.48,0,H)
       grad.addColorStop(0,t.snow);grad.addColorStop(.38,t.lip);grad.addColorStop(1,t.base)
-      c.fillStyle=grad;c.fillRect(0,0,pw,H)
+      c.fillStyle=grad;c.fillRect(0,0,pw,H+460)
       c.globalAlpha=theme===0?.81:.47
-      c.drawImage(Art.pics.powder,0,H*.42,pw,Math.max(pw*.5,H*.58))
+      c.drawImage(Art.pics.powder,0,H*.42,pw,H*.58+460)
     })
     const layer={sky,powder,ratio:sw/H,pw}
     if(v.cache.size>1)v.cache.delete(v.cache.keys().next().value)
@@ -182,10 +185,12 @@ const Snow=(()=>{
     c.imageSmoothingQuality='low'
     layer(theme,pan)
     if(fade){
-      c.globalAlpha=fade;layer((theme+1)%3,0);c.globalAlpha=1
+      c.globalAlpha=fade;layer((theme+1)%3,s.stage===3?0:pan);c.globalAlpha=1
     }
-    c.imageSmoothingQuality='high'
-    if(theme===0)Art.rope(c,W,H*.88,(1.51-(s.x*.000077+time*.008)%1.2)%1.2,.82)
+    c.imageSmoothingQuality='medium'
+    if(theme===0||theme===2&&fade){
+      Art.rope(c,W,H*.88,(1.51-(s.x*.000077+time*.008)%1.2)%1.2,.82*(theme===0?1-fade:fade))
+    }
     // A middle-distance tree line moves more slowly than the foreground.
     const center=H*(portrait?.65:.75)+offset
     for(let i=Math.floor(world*.39/188)-2;i<Math.ceil((world*.39+W)/188)+2;i++){
@@ -200,14 +205,55 @@ const Snow=(()=>{
     fog.addColorStop(0,tones.fog+'00');fog.addColorStop(.74,tones.fog);fog.addColorStop(1,tones.lip)
     c.fillStyle=fog;c.fillRect(0,center-80,W,H-center+81)
   }
+  // A sign on the uphill side leaves the racing line and landing area clear.
+  function shelter(c,v,s,x,index){
+    const sx=x-v.world,y=v.Y(x)
+    c.save()
+    const left=-108,right=108
+    c.translate(sx,y)
+    paint(c,'chalet',-105,v.Y(x-105)-y+37,217,217,.5,1)
+    for(const dx of [left,right]){
+      const bottom=Math.max(12,v.Y(x+dx)-y+12)
+      line(c,dx,bottom,dx,-230,12,'#13355e')
+      line(c,dx-1,bottom,dx-1,-230,6,'#f2feff')
+      ball(c,dx,-232,9,'#ffb321')
+      ball(c,dx-2,-235,4,'#fff5cf')
+    }
+    const sag=t=>-224+36*t*(1-t)
+    c.beginPath()
+    for(let j=0;j<=16;j++)c.lineTo(left+j*13.5,sag(j/16))
+    c.lineWidth=3;c.strokeStyle='#1d4c74';c.stroke()
+    for(let j=0;j<12;j++){
+      const x=left+18*j+9,y=sag((j+.5)/12)
+      const sway=v.reduce?0:4*Math.sin(s.time*5-j*.57)
+      c.beginPath();c.moveTo(x-8,y);c.lineTo(x+8,y);c.lineTo(x+sway-3,y+19)
+      c.fillStyle=['#fa5c33','#ffc629','#05bb9f'][j%3];c.fill()
+    }
+    pill(c,-100,-190,200,43,11,'#104768')
+    pill(c,-97,-189,194,38,9,'#edfffa')
+    pill(c,-95,-187,190,34,8,'#008379')
+    paint(c,'shield',-77,-170,26)
+    text(c,'补给站 '+index+' · '+Slopes.legs[s.stage][index].at+' m',15,-170,17,'#fff',null)
+    c.restore()
+  }
+
   function props(c,v,s){
     const {world,W,Y}=v
+    const route=Slopes.legs[s.stage]
+    const regionAt=x=>route?.[Slopes.legIndex(x,s.stage)].region
+    const atCamp=x=>route?.some(p=>p.at&&Math.abs(p.at*M-x)<215)
     const first=Math.floor(world/232)
     for(let i=first-1;i<first+W/232+2;i++){
       const p=hash(i*63),x=i*232+hash(i*13)*119
       const y=Y(x)+12
-      if(Math.abs(s.finish-x)<183)continue
-      const key=p>.945?'chalet':p>.62?'clump':p>.27?'pine':p>.19?'sign':null
+      if(Math.abs(s.finish-x)<183||atCamp(x))continue
+      const region=regionAt(x)
+      let key=p>.945?'chalet':p>.62?'clump':p>.27?'pine':p>.19?'sign':null
+      if(region==='village'&&i%3===0)key='chalet'
+      if(region==='ridge')key=p>.83?'pine':p>.74?'sign':null
+      if(region==='grove'&&p<.19)key='clump'
+      if(region==='ice'&&p<.44)key=null
+      if(region==='ravine'&&p<.37)key=null
       if(key){
         const h=key==='chalet'?195:key==='sign'?88:105+hash(i*9)*140
         c.globalAlpha=v.theme===2?.73:.95
@@ -218,13 +264,17 @@ const Snow=(()=>{
     const start=Math.floor(world/(100*M))
     for(let i=Math.max(0,start);i<start+W/(100*M)+1;i++){
       const x=i*100*M
-      if(x>=s.finish-300)continue
+      if(x>=s.finish-300||atCamp(x))continue
       const y=Y(x)+8
       paint(c,'flag',x-world,y,105,122,.2,1)
       if(i){
         pill(c,x-world-7,y-76,67,25,6,'#164477')
         text(c,i*100+' m',x-world+26,y-64,15,'white',null)
       }
+    }
+    if(route)for(let n=1;n<route.length;n++){
+      const x=route[n].at*M
+      if(x>world-165&&x<world+W+260)shelter(c,v,s,x,n)
     }
     if(s.finish-world<W+150){
       const x=s.finish-world,y=Y(s.finish)
@@ -241,27 +291,41 @@ const Snow=(()=>{
       text(c,'终 点',x,y-157,24)
     }
   }
-  function piste(c,v,s){
-    const {world,W,H,Y,tones:t}=v
-    const start=Math.floor(world/14)*14-28,end=world+W+28
+  // Paint the immutable snow surface in world-space strips. The upper edge is
+  // sampled from the collision model. The drill tunnel, board trail and all
+  // contact effects are drawn separately each frame.
+  function snowStrip(v,stage,theme,i){
+    const id=stage+'-'+theme+'-'+i
+    if(v.strips.has(id))return v.strips.get(id)
+    const {powder,pw}=scenery(v,theme),t=colorSets[theme]
+    const world=i*pw,H=v.trackHeight
+    const mean=Slopes.grade(stage)
+    const Y=x=>224+ground(x,stage)-mean*world-(x-world)*v.bias
+    const start=Math.floor(world/14)*14-28,end=world+pw+28
+    const height=Math.ceil(H*.76+565)
+    const scale=Math.min(1.22,v.pixel,Math.sqrt(1390000/(pw*height)))
+    const image=document.createElement('canvas')
+    image.width=Math.ceil(pw*scale);image.height=Math.ceil(height*scale)
+    const c=image.getContext('2d')
+    c.scale(image.width/pw,image.height/height)
     c.lineJoin='round'
-    c.beginPath();c.moveTo(-30,H+40)
+    c.beginPath();c.moveTo(-30,height+40)
     for(let x=start;x<end+14;x+=14)c.lineTo(x-world,Y(x))
-    c.lineTo(W+36,H+50);c.closePath()
+    c.lineTo(pw+38,height+40);c.closePath()
     c.save();c.clip()
-    const {powder,pw}=scenery(v,v.theme)
-    c.imageSmoothingQuality='low'
-    for(let i=Math.floor(world/pw);i<=(world+W)/pw;i++){
-      c.save()
-      c.translate(i*pw-world+(i%2?pw:0),0)
-      if(i%2)c.scale(-1,1)
-      c.drawImage(powder,0,0,pw+.55,H)
-      c.restore()
-    }
-    c.beginPath()
-    for(let x=start;x<end+14;x+=14)c.lineTo(x-world,Y(x))
-    for(const [sw,color] of [[184,t.base+'39'],[147,t.lip+'dd'],[125,t.snow+'ad'],[22,t.snow]]){
-      c.lineWidth=sw;c.strokeStyle=color;c.stroke()
+    c.fillStyle=t.base;c.fillRect(0,0,pw,height)
+    c.save()
+    c.transform(1,mean-v.bias,0,1,0,224-H*.56)
+    if(i%2){c.translate(pw,0);c.scale(-1,1)}
+    c.drawImage(powder,0,0,pw,H+460)
+    c.restore()
+    const edge=[]
+    for(let x=start;x<end+14;x+=14)edge.push([x-world,Y(x)])
+    for(const [depth,color] of [[92,t.base+'39'],[74,t.lip+'dd'],[63,t.snow+'ad'],[11,t.snow]]){
+      c.beginPath()
+      for(let i=0;i<edge.length;i++)c.lineTo(edge[i][0],edge[i][1]-2)
+      for(let i=edge.length-1;i>=0;i--)c.lineTo(edge[i][0],edge[i][1]+depth)
+      c.closePath();c.fillStyle=color;c.fill()
     }
     c.beginPath()
     for(let x=start;x<end+12;x+=14){
@@ -269,11 +333,38 @@ const Snow=(()=>{
       c.lineTo(x-world,y)
     }
     c.lineWidth=3;c.strokeStyle=t.base+'3f';c.stroke()
-    for(let i=Math.floor(world/7);i<(world+W)/7;i++){
-      const x=i*7
-      const y=Y(x)+hash(i*2)**2*220+21
-      if(i%6===0)sparkle(c,x-world,y,2+hash(i)*6,'#ffffffde')
-      else spread(c,x-world,y,hash(i*23)*14+1,1+hash(i*47)*1.1,i%3?t.blue+'26':'#fff',v.slope(x))
+    for(let j=Math.floor(world/7)-3;j<(world+pw)/7+3;j++){
+      const x=j*7
+      const y=Y(x)+hash(j*2)**2*220+21
+      if(j%6===0)sparkle(c,x-world,y,2+hash(j)*6,'#ffffffde')
+      else spread(c,x-world,y,hash(j*23)*14+1,1+hash(j*47)*1.1,j%3?t.blue+'26':'#fff',v.slope(x))
+    }
+    c.restore()
+    c.beginPath()
+    for(const [x,y] of edge)c.lineTo(x,y)
+    c.lineWidth=10;c.strokeStyle=t.lip;c.stroke()
+    c.lineWidth=5;c.strokeStyle='#fff';c.stroke()
+    const strip={image,height}
+    v.strips.set(id,strip)
+    if(v.strips.size>Math.max(6,2*Math.ceil(v.W/pw)+2))v.strips.delete(v.strips.keys().next().value)
+    return strip
+  }
+  function piste(c,v,s){
+    const {world,W,Y,tones:t}=v
+    const {pw}=scenery(v,v.theme)
+    c.save()
+    c.imageSmoothingQuality='low'
+    for(let i=Math.floor(world/pw);i<=(world+W)/pw;i++){
+      const x=i*pw
+      const y=v.Z(x,x*Slopes.grade(s.stage))-224
+      const {image,height}=snowStrip(v,s.stage,v.theme,i)
+      c.drawImage(image,x-world,y,pw+1/v.pixel,height)
+      if(v.fade>0){
+        c.globalAlpha=v.fade
+        const next=snowStrip(v,s.stage,(v.theme+1)%3,i)
+        c.drawImage(next.image,x-world,y,pw+1/v.pixel,next.height)
+        c.globalAlpha=1
+      }
     }
     // A single variable-depth ribbon follows the drill through the snow.
     // Draw each tunnel once to keep alpha and edge thickness frame-independent.
@@ -309,10 +400,6 @@ const Snow=(()=>{
       }
     }
     c.restore()
-    c.beginPath()
-    for(let x=start;x<end+12;x+=14)c.lineTo(x-world,Y(x))
-    c.lineWidth=10;c.strokeStyle=t.lip;c.stroke()
-    c.lineWidth=5;c.strokeStyle='#fff';c.stroke()
   }
   function drawRail(c,o,v,s){
     const {world,Y,Z}=v
@@ -509,32 +596,6 @@ const Snow=(()=>{
       text(c,label,x,cy,17,'white',null)
     }
   }
-  function avalanche(c,v,s){
-    const level=clamp((68-s.lead)/64,0,1)
-    const at=v.playerX
-    const height=v.Y(s.x)+8
-    if(s.lead>=68)return
-    const w=Math.max(at*1.48,245)
-    const right=mix(-38,at+4,level)
-    const bottom=height+45
-    c.save()
-    c.globalAlpha=clamp(level*1.75,.1,.98)
-    paint(c,'wave',right+28, bottom-28+Math.sin(s.time*11)*8,w*1.42,w*1.65,1,1)
-    paint(c,'wave',right,bottom+Math.cos(s.time*14)*11,w*1.32,w*1.22,1,1)
-    for(let j=0;j<23;j++){
-      const n=(s.time*.89+hash(j))%1
-      const x=right-w*.64+n*w*.69
-      const y=bottom-w*(1-n)*hash(j*2)*1.22
-      ball(c,x,y,(1-n)*20+2,'#fff9')
-    }
-    c.restore()
-    if(s.lead<17){
-      const red=c.createLinearGradient(0,0,v.W*.34,0)
-      red.addColorStop(0,'rgba(255,32,0,'+(.21+.13*Math.sin(s.time*8))+')');red.addColorStop(1,'rgba(255,90,0,0)')
-      c.fillStyle=red;c.fillRect(0,0,v.W*.34,v.H)
-    }
-  }
-
   class View {
     constructor(canvas){
       this.canvas=canvas
@@ -545,9 +606,11 @@ const Snow=(()=>{
     }
     resize(){
       const {width:w,height:h}=this.canvas.getBoundingClientRect()
-      this.w=w;this.h=h;this.cache=new Map()
+      this.w=w;this.h=h;this.cache=new Map();this.flow={}
+      this.strips=new Map()
+      this.trackHeight=h/Math.min(w/646,h/630)
       this.native=Math.min(2,devicePixelRatio||1,Math.sqrt(4000000/Math.max(1,w*h)))
-      this.floor=Math.min(this.native,Math.max(Math.min(devicePixelRatio||1,1)*.61,Math.sqrt(605000/Math.max(1,w*h))))
+      this.floor=Math.min(this.native,Math.max(Math.min(devicePixelRatio||1,1)*.55,Math.sqrt(440000/Math.max(1,w*h))))
       this.resolution(this.native)
     }
     resolution(scale){
@@ -564,10 +627,10 @@ const Snow=(()=>{
       // simulation rate and touch targets remain at native resolution.
       if(dt<=0||this.r<=this.floor)return
       this.frameTime+=Math.min(dt,.052)
-      if(++this.frames<20)return
+      if(++this.frames<15)return
       const mean=this.frameTime/this.frames
       this.frameTime=0;this.frames=0
-      if(mean>1/46)this.resolution(Math.max(this.floor,this.r*clamp(Math.sqrt(.016/mean),.74,.92)))
+      if(mean>1/54)this.resolution(Math.max(this.floor,this.r*clamp(Math.sqrt(.015/mean),.74,.91)))
     }
     reset(index=0){
       this.board=index
@@ -575,14 +638,14 @@ const Snow=(()=>{
     }
     event(e,s){
       const label={bolt:'闪电加速',power:Slopes.cats[s.cat].skill,charged:'绝招就绪',shield:'护盾就绪',block:'护盾抵挡',launch:'跳台腾空',recover:'继续滑行'}
-      const captions={...label,liftOff:'乘风起飞',eject:'载具抵挡',emerge:'破雪腾空',bounce:'弹力起跳',gem:'宝石 +3'}
+      const captions={...label,camp:'到达补给站 · 护盾已补充',resumeCamp:'补给站出发',liftOff:'乘风起飞',eject:'载具抵挡',emerge:'破雪腾空',bounce:'弹力起跳',gem:'宝石 +3'}
       const name=e.type==='style'?e.title+' +'+e.add:captions[e.type]
       if(name){
         this.labels.unshift({t:s.time,name})
         this.labels.length=Math.min(this.labels.length,3)
       }
-      const size={parry:19,surge:18,canopy:16,mount:20,eject:18,ring:21,gem:11,emerge:26,bounce:13,fall:32,land:14,jump:8,launch:20,coin:5,block:16,smash:21,recover:12,bolt:17,shield:16,ride:19,grind:11,spin:7,power:24,finish:80}[e.type]||0
-      const bright=['parry','canopy','coin','bolt','gem','ring','mount','smash','power','finish','grind','spin'].includes(e.type)
+      const size={camp:28,parry:19,surge:18,canopy:16,mount:20,eject:18,ring:21,gem:11,emerge:26,bounce:13,fall:32,land:14,jump:8,launch:20,coin:5,block:16,smash:21,recover:12,bolt:17,shield:16,ride:19,grind:11,spin:7,power:24,finish:80}[e.type]||0
+      const bright=['camp','parry','canopy','coin','bolt','gem','ring','mount','smash','power','finish','grind','spin'].includes(e.type)
       if(e.type==='fall'||e.type==='smash')this.shake=this.reduce?0:e.type==='fall'?13:5
       for(let i=0;i<size;i++){
         const spark=bright||e.type==='block'
@@ -648,7 +711,7 @@ const Snow=(()=>{
       }
       c.globalAlpha=1
     }
-    race(s,dt=0){
+    race(s,dt=0,burial=0){
       if(s.time>.18)this.pace(dt)
       const c=this.c
       const nextZoom=this.reduce?1:1-clamp((s.v-375)/2400,0,.10)
@@ -666,11 +729,13 @@ const Snow=(()=>{
       const Y=x=>Z(x,ground(x,s.stage))
       const {theme,fade}=environment(s)
       const v={theme,fade,world,dy,playerX,W,H,Z,Y,bias,slope:x=>Math.atan(slope(x,s.stage)-bias),
-        tones:colorSets[theme],board:this.board,trail:this.trail,cache:this.cache,pixel:k*this.r}
+        flow:this.flow,strips:this.strips,trackHeight:this.trackHeight,
+        reduce:this.reduce,burial,tones:colorSets[theme],board:this.board,trail:this.trail,cache:this.cache,pixel:k*this.r}
       c.save();c.scale(k,k)
       background(c,v,s)
       this.shake=Math.max(0,this.shake-dt*59)
       if(this.shake>0)c.translate(this.shake*Math.sin(s.time*126),this.shake*.6*Math.cos(s.time*108))
+      Avalanche.wake(c,v,s)
       props(c,v,s)
       piste(c,v,s)
       const actors=[]
@@ -682,8 +747,9 @@ const Snow=(()=>{
       }
       for(const o of actors)drawItem(c,o,v,s)
       this.track(c,v,s)
-      avalanche(c,v,s)
+      if(!burial)Avalanche.front(c,v,s)
       rider(c,v,s)
+      if(burial)Avalanche.front(c,v,s)
       this.effects(c,v,s)
       c.restore()
       if(!this.reduce)snow(c,this.w,this.h,s.time,s.x*k*.88,theme===2)

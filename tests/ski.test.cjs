@@ -49,6 +49,7 @@ function simulate(stage,cat,starter,seed=7,useSkill=false){
     maxItems=Math.max(maxItems,s.items.length)
   }
   if(stage===3)assert.ok(maxItems<155,'course must discard old segments')
+  else assert.ok(maxItems<605,'authored courses must prune completed legs')
   return s
 }
 
@@ -57,6 +58,9 @@ for(const stage of [0,1,2])for(const cat of [0,1])for(const ride of ['plain',...
     const s=simulate(stage,cat,ride)
     assert.equal(s.ended,'finish')
     assert.equal(s.x,S.tracks[stage].metres*S.M)
+    assert.ok(s.time>[115,167,220][stage])
+    assert.deepEqual(s.events.filter(e=>e.type==='camp').map(e=>e.leg),S.legs[stage].slice(1).map((_,i)=>i+1))
+    assert.equal(s.leg,S.legs[stage].length-1)
     assert.deepEqual(S.medals(s),[true,true,true])
     assert.equal(s.crashes,0)
     assert.ok(!s.events.some(e=>e.type==='eject'||e.type==='block'))
@@ -69,8 +73,8 @@ for(const stage of [0,1,2])for(const cat of [0,1])for(const ride of ['plain',...
     if(stage===2&&ride==='plain'){
       assert.ok(s.grinds>0&&s.bounces>0&&s.smash>0)
       assert.ok(s.events.some(e=>e.type==='throw')&&s.events.some(e=>e.type==='ride'))
-      assert.equal(s.rings,4)
-      assert.equal(s.gems,9)
+      assert.equal(s.rings,12)
+      assert.equal(s.gems,27)
     }
   })
 }
@@ -345,5 +349,131 @@ test('special skills transfer off the saddle instead of leaving two riders activ
     assert.equal(s.motion.prior,'yeti')
     assert.equal(s.motion.form,'plain')
     assert.ok(s.power>4)
+  }
+})
+
+test('each shelter sits on continuous terrain and starts the next route',()=>{
+  for(const [stage,route] of S.legs.entries()){
+    assert.equal(route.length,stage+3)
+    for(const [i,p] of route.entries()){
+      const x=p.at*S.M
+      assert.equal(S.legIndex(x,stage),i)
+      if(i){
+        assert.equal(S.legIndex(x-.01,stage),i-1)
+        assert.ok(Math.abs(S.ground(x+.01,stage)-S.ground(x-.01,stage))<.03)
+        assert.ok(Math.abs(S.slope(x+.01,stage)-S.slope(x-.01,stage))<.01)
+      }
+      const stop=route[i+1]?.at??S.tracks[stage].metres
+      let prev=0
+      for(const directive of p.pattern.split(' ')){
+        const pos=Number(directive.split(':')[0])
+        assert.ok(pos>prev&&pos+p.at<stop,p.name+' '+directive)
+        prev=pos
+      }
+    }
+  }
+})
+
+test('only a caught rider can restore the most recent shelter, once per stop',()=>{
+  const s=S.create(0,1,333)
+  assert.equal(S.continueFromCamp(s),null)
+  // Cross the first shelter in motion, then let the pursuit play out.
+  s.x=(S.legs[0][1].at-15)*S.M;s.y=S.ground(s.x,0)
+  s.coins=94;s.flips=5;s.bonus=450;s.shield=false
+  until(s,()=>s.leg===1)
+  assert.equal(s.shield,true)
+  assert.ok(s.charge>=48)
+  assert.equal(S.continueFromCamp(s),null)
+  const before=structuredClone(s.checkpoint.bank)
+  assert.equal(before.flips,5)
+  until(s,()=>s.ended==='caught',90)
+  assert.ok(s.coins>before.coins)
+  const fresh=S.continueFromCamp(s)
+  assert.equal(S.continueFromCamp(s),null)
+  assert.equal(fresh.x,S.legs[0][1].at*S.M)
+  assert.equal(fresh.leg,1)
+  assert.equal(fresh.score,before.score)
+  assert.equal(fresh.coins,before.coins)
+  assert.equal(fresh.time,before.time)
+  assert.equal(fresh.flips,before.flips)
+  assert.equal(fresh.cat,s.cat)
+  assert.ok(fresh.shield&&fresh.invuln>0&&fresh.lead>20)
+  assert.ok(fresh.items.every(o=>o.x>fresh.x))
+  assert.equal(fresh.continues,1)
+  assert.equal(fresh.checkpoint,null)
+  const lost=structuredClone(fresh)
+  until(lost,()=>lost.ended==='caught',90)
+  assert.equal(S.continueFromCamp(lost),null)
+  fresh.x=(S.legs[0][2].at-20)*S.M;fresh.y=S.ground(fresh.x,0)
+  until(fresh,()=>fresh.leg===2)
+  until(fresh,()=>fresh.ended==='caught',90)
+  const next=S.continueFromCamp(fresh)
+  assert.equal(next.continues,2)
+  assert.equal(next.x,S.legs[0][2].at*S.M)
+  assert.equal(next.leg,2)
+})
+
+test('the avalanche travels continuously through a crash and stops on capture',()=>{
+  for(const stage of [0,1,2,3]){
+    const s=S.create(stage,0,7)
+    const origin=-s.lead*S.M
+    let speedMin=Infinity,speedMax=0,prev=s.slide.speed
+    while(!s.ended&&s.time<100){
+      const lead=s.lead
+      S.tick(s)
+      const a=s.slide
+      assert.ok(a.speed>0&&Math.abs(a.speed-prev)<5)
+      assert.ok(Math.abs(lead-s.lead)<.4)
+      if(!s.ended)assert.ok(Math.abs(s.x-s.lead*S.M-origin-a.distance)<1e-6)
+      assert.ok(a.pressure>=0&&a.pressure<=1&&a.energy>=.08&&a.energy<=1)
+      speedMin=Math.min(speedMin,a.speed);speedMax=Math.max(speedMax,a.speed)
+      prev=a.speed
+    }
+    assert.equal(s.ended,'caught')
+    assert.ok(s.crashes>0&&speedMax-speedMin>30)
+    assert.equal(s.lead,0)
+    assert.equal(s.slide.pressure,1)
+    assert.ok(s.events.some(e=>e.type==='danger'))
+    const before=structuredClone(s.slide)
+    S.tick(s)
+    assert.deepEqual(s.slide,before)
+  }
+})
+
+test('a held tuck carries through takeoff and a fresh tuck gives one downward impulse',()=>{
+  const s=S.create()
+  s.items=[]
+  S.duck(s,true)
+  until(s,()=>s.time>.45)
+  S.jump(s,true)
+  assert.ok(s.vy<0&&!s.drop)
+  until(s,()=>s.airTime>.12)
+  assert.ok(s.spin>10/360)
+  const vy=s.vy
+  S.duck(s,false);S.duck(s,true)
+  assert.ok(s.drop&&s.vy>vy+125)
+  const impulse=s.vy
+  S.duck(s,false);S.duck(s,true)
+  assert.equal(s.vy,impulse)
+})
+
+test('turn, thrust, dive, climb and dive drill respond in the first tenth of a second',()=>{
+  for(const gear of ['plain','sled','drill','glider']){
+    const s=S.create(0,0,7,gear)
+    s.items=[]
+    until(s,()=>s.time>.75)
+    const reference=structuredClone(s)
+    S.duck(s,true)
+    for(let i=0;i<12;i++){S.tick(s);S.tick(reference)}
+    assert.ok(s.motion.stance>.9)
+    assert.ok(s.v-reference.v>38)
+    if(gear==='drill')assert.ok(s.buried>.95&&s.motion.depth>.45)
+    if(gear==='glider'){
+      assert.ok(s.y-reference.y>18)
+      S.duck(s,false);S.jump(s,true)
+      const begin=S.ground(s.x,0)-s.y
+      for(let i=0;i<14;i++)S.tick(s)
+      assert.ok(S.ground(s.x,0)-s.y>begin+18)
+    }
   }
 })

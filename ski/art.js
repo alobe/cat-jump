@@ -2,13 +2,27 @@
 const Art=(()=>{
   'use strict'
   const files={
-    beasts:'art/beasts.webp',vehicles:'art/vehicles.webp',powder:'art/powder.webp',spray:'art/spray.webp',alps:'art/alps.webp',nightlands:'art/nightlands.webp',props:'art/props.webp',
+    avalanche:'art/avalanche.webp',beasts:'art/beasts.webp',vehicles:'art/vehicles.webp',powder:'art/powder.webp',spray:'art/spray.webp',alps:'art/alps.webp',nightlands:'art/nightlands.webp',props:'art/props.webp',
     rider:'art/rider.webp',paws:'art/paws.webp',friend:'art/friend.webp',
     critters:'art/critters.webp',rivals:'art/rivals.webp',hero:'art/hero.webp',logo:'art/logo.webp',items:'art/items.webp'
   }
-  const pics={}
+  const pics={},tiles={}
+  // Keep the live physics frame independent of first-use WebP decoding.
+  // The original sheets stay available for crisp menus and accessibility.
+  async function prepare(key,img){
+    if(img.decode)await img.decode().catch(()=>{})
+    if(typeof createImageBitmap!=='function'||['hero','logo','alps','nightlands','powder'].includes(key))return
+    try{
+      if(key==='avalanche')tiles[key]=await createImageBitmap(img)
+      else tiles[key]=await createImageBitmap(img,{
+        resizeWidth:Math.floor(img.naturalWidth/2),
+        resizeHeight:Math.floor(img.naturalHeight/2),
+        resizeQuality:'high'
+      })
+    }catch{} // Fall back to the original sheet on older mobile browsers.
+  }
   const frames={
-    wave:['spray',14,6,868,846],plume:['spray',894,436,870,404],
+    plume:['spray',894,436,870,404],
     day:['alps',0,0,1902,827],dusk:['nightlands',0,0,1254,626],night:['nightlands',0,628,1254,626],
     fox:['beasts',29,84,496,421],monkey:['beasts',546,16,494,489],jelly:['beasts',1075,9,445,503],
     bunny:['beasts',23,521,463,495],snowball:['beasts',546,574,436,399],gem:['beasts',1047,570,478,416],
@@ -42,18 +56,18 @@ const Art=(()=>{
   }
   const ready=Promise.all(Object.entries(files).map(([key,url])=>new Promise((ok,bad)=>{
     const img=pics[key]=new Image()
-    img.onload=()=>{
-      // Finish decoding before the first ride so the first jump can draw right away.
-      if(img.decode)img.decode().then(()=>ok(img),()=>ok(img))
-      else ok(img)
-    }
+    img.onload=()=>prepare(key,img).then(()=>ok(img))
     img.onerror=()=>bad(new Error('图片加载失败 '+key))
     img.src=url
   })))
   const aspect=key=>frames[key][3]/frames[key][4]
   function paint(c,key,x,y,w,h=w/aspect(key),ax=.5,ay=.5){
     const f=frames[key]
-    c.drawImage(pics[f[0]],f[1],f[2],f[3],f[4],x-ax*w,y-ay*h,w,h)
+    const tile=tiles[f[0]]
+    if(tile){
+      const kx=tile.width/pics[f[0]].naturalWidth,ky=tile.height/pics[f[0]].naturalHeight
+      c.drawImage(tile,f[1]*kx,f[2]*ky,f[3]*kx,f[4]*ky,x-ax*w,y-ay*h,w,h)
+    }else c.drawImage(pics[f[0]],f[1],f[2],f[3],f[4],x-ax*w,y-ay*h,w,h)
   }
   // SVG instances keep one copy of the original resource in the document.
   function sheets(){
@@ -101,5 +115,5 @@ const Art=(()=>{
     }
     c.restore()
   }
-  return {pics,frames,mountains,ready,paint,aspect,sheets,sprite,rope}
+  return {pics,tiles,frames,mountains,ready,paint,aspect,sheets,sprite,rope}
 })()

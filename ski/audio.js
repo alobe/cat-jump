@@ -1,7 +1,7 @@
 /* An original bell-and-bass score. Audio is only initialized on a user gesture. */
 const AlpineAudio=(()=>{
   'use strict'
-  let ac,mix,noise,hiss,filter,engine,throttle,fx=true,music=true,running=false,next=0,beat=0,theme=0,lastCoin=0
+  let ac,mix,noise,hiss,filter,engine,throttle,rumble,roar,wind,spray,fx=true,music=true,running=false,next=0,beat=0,theme=0,lastCoin=0
   const tunes=[
     [[0,4,7,11],[5,9,12,16],[7,11,14,19],[0,4,7,12],[-3,0,4,7],[5,9,12,16],[2,5,9,12],[7,11,14,17]],
     [[-3,0,4,7],[2,5,9,12],[5,9,12,16],[7,11,14,17],[0,4,7,11],[-3,0,4,9],[2,5,9,12],[4,8,11,14]],
@@ -25,6 +25,17 @@ const AlpineAudio=(()=>{
         filter=ac.createBiquadFilter();filter.type='lowpass';filter.frequency.value=700
         hiss=ac.createGain();hiss.gain.value=0
         src.connect(filter).connect(hiss).connect(mix);src.start()
+        // The avalanche has a separate low body and a much lighter powder hiss.
+        // Use a second loop rate so the snowboard and snow front don't phase lock.
+        const flow=ac.createBufferSource()
+        flow.buffer=noise;flow.loop=true;flow.playbackRate.value=.79
+        rumble=ac.createBiquadFilter();rumble.type='lowpass';rumble.Q.value=2
+        roar=ac.createGain();roar.gain.value=0
+        wind=ac.createBiquadFilter();wind.type='bandpass';wind.Q.value=.9
+        spray=ac.createGain();spray.gain.value=0
+        flow.connect(rumble).connect(roar).connect(mix)
+        flow.connect(wind).connect(spray).connect(mix)
+        flow.start()
         engine=ac.createOscillator()
         engine.type='triangle'
         throttle=ac.createGain();throttle.gain.value=0
@@ -87,7 +98,12 @@ const AlpineAudio=(()=>{
       case 'power':case 'ride':swish(.82,.27,2000);song([0,4,7,12,16,19],.057,.13);break
       case 'start':song([0,4,7,12],.12);break
       case 'finish':song([12,16,19,24,19,21,24,28],.116,.138);break
-      case 'caught':swish(.9,.45,1700);song([10,7,3,0,-5],.185);break
+      case 'camp':song([7,12,19,24,28],.088,.093);break
+      case 'danger':swish(.67,.23,940);ping(137,53,.56,.087);break
+      case 'caught':
+        swish(1.14,.69,483);swish(.7,.34,2510,.075);swish(.72,.37,664,.395)
+        ping(108,36,1.15,.147)
+        break
       case 'buy':song([7,9,14,19],.104);break
     }
   }
@@ -98,6 +114,8 @@ const AlpineAudio=(()=>{
   function quiet(){
     hiss.gain.setTargetAtTime(0,ac.currentTime,.034)
     throttle.gain.setTargetAtTime(0,ac.currentTime,.034)
+    roar.gain.setTargetAtTime(0,ac.currentTime,.052)
+    spray.gain.setTargetAtTime(0,ac.currentTime,.052)
   }
   function play(on){
     running=on
@@ -116,7 +134,13 @@ const AlpineAudio=(()=>{
     engine.frequency.setTargetAtTime(Math.max(45,rev+(sled?37+47*m.stance:26+72*m.depth)),now,.066)
     throttle.gain.setTargetAtTime(fx?(sled?.068+.064*m.stance:drill?.058+.063*m.depth:0):0,now,.055)
     const surf=glider?.047+.049*Math.max(0,m.bank):s.mode==='air'?.016:s.duck?.104:.062
-    const gain=fx?(surf+s.v/12500+Math.max(0,1-s.lead/27)*.22):0
+    const {pressure,energy,distance}=s.slide
+    const surge=energy*(.89+.11*Math.sin(distance/51))
+    rumble.frequency.setTargetAtTime(84+surge*77+pressure*42,now,.09)
+    wind.frequency.setTargetAtTime(465+surge*835,now,.08)
+    roar.gain.setTargetAtTime(fx?pressure*(.88+surge*.55):0,now,.09)
+    spray.gain.setTargetAtTime(fx?pressure**2*(.13+surge*.32):0,now,.079)
+    const gain=fx?surf+s.v/12500:0
     hiss.gain.setTargetAtTime(gain,now,.094)
     filter.frequency.setTargetAtTime(glider?1010+557*m.bank:drill?1624-629*m.depth:s.mode==='air'?491:s.v*2.6,now,.069)
     if(!music)return
