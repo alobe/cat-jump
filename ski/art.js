@@ -3,7 +3,8 @@ const Art=(()=>{
   'use strict'
   const files={
     beasts:'art/beasts.webp',vehicles:'art/vehicles.webp',powder:'art/powder.webp',spray:'art/spray.webp',alps:'art/alps.webp',nightlands:'art/nightlands.webp',props:'art/props.webp',
-    action:'art/action.webp',hero:'art/hero.webp',logo:'art/logo.webp',items:'art/items.webp'
+    rider:'art/rider.webp',paws:'art/paws.webp',friend:'art/friend.webp',
+    critters:'art/critters.webp',rivals:'art/rivals.webp',hero:'art/hero.webp',logo:'art/logo.webp',items:'art/items.webp'
   }
   const pics={}
   const frames={
@@ -16,16 +17,36 @@ const Art=(()=>{
     pine:['props',81,4,342,499],clump:['props',516,24,470,460],chalet:['props',1045,8,484,483],
     lift:['props',91,526,328,474],sign:['props',551,548,421,450],flag:['props',1064,519,423,480],
     white:['hero',0,18,946,771],silver:['hero',972,21,970,770],
-    ride0:['action',32,0,668,419],ride1:['action',750,0,666,419],
-    low0:['action',0,435,722,209],low1:['action',727,429,721,216],
-    leap0:['action',7,647,698,432],leap1:['action',724,647,720,433],
-    spike:['items',11,15,344,324],bat:['items',356,35,370,267],mole:['items',716,29,365,312],yeti:['items',1083,10,365,340],
+    head0:['rider',8,8,414,459],head1:['rider',9,475,422,478],
+    coat0:['rider',436,133,628,298],coat1:['rider',435,593,635,315],
+    tail0:['rider',1077,77,546,360],tail1:['rider',1074,523,558,392],
+    thigh0:['paws',477,0,420,436],thigh1:['paws',480,442,411,440],
+    shin0:['paws',1046,3,166,425],shin1:['paws',1046,447,171,431],
+    paw0:['paws',1360,235,350,161],paw1:['paws',1360,677,350,171],
+    friend0:['friend',29,22,482,425],friend1:['friend',572,46,415,428],
+    friend2:['friend',1078,17,456,450],friend3:['friend',34,534,478,418],
+    friend4:['friend',558,557,414,447],friend5:['friend',1052,534,479,465],
+    bat0:['rivals',21,15,335,276],bat1:['rivals',355,40,371,251],
+    bat2:['rivals',749,44,279,298],bat3:['rivals',1101,45,305,276],
+    fox0:['rivals',20,375,346,320],fox1:['rivals',374,372,349,323],
+    fox2:['rivals',728,371,338,325],fox3:['rivals',1067,371,371,324],
+    monkey0:['rivals',46,728,280,342],monkey1:['rivals',370,707,317,361],
+    monkey2:['rivals',694,708,397,352],monkey3:['rivals',1092,741,312,329],
+    spike0:['critters',16,96,326,221],spike1:['critters',370,7,349,311],spike2:['critters',741,1,330,315],
+    mole0:['critters',25,472,310,167],mole1:['critters',359,397,351,244],mole2:['critters',720,319,358,323],
+    bunny0:['critters',45,721,251,313],bunny1:['critters',367,643,335,390],bunny2:['critters',735,645,285,390],
+    jelly0:['critters',36,1051,254,385],jelly1:['critters',333,1059,338,372],jelly2:['critters',698,1034,378,414],
+    spike:['items',11,15,344,324],bat:['items',356,35,370,267],mole:['items',716,29,365,312],yeti:['friend',29,22,482,425],
     rock:['items',3,377,349,322],log:['items',357,389,365,311],ice:['items',730,358,345,355],coin:['items',1090,370,351,347],
     shield:['items',23,732,316,342],bolt:['items',373,738,306,331],cup:['items',706,737,385,343],star:['items',1092,733,350,336]
   }
   const ready=Promise.all(Object.entries(files).map(([key,url])=>new Promise((ok,bad)=>{
     const img=pics[key]=new Image()
-    img.onload=()=>ok(img)
+    img.onload=()=>{
+      // Finish decoding before the first ride so the first jump can draw right away.
+      if(img.decode)img.decode().then(()=>ok(img),()=>ok(img))
+      else ok(img)
+    }
     img.onerror=()=>bad(new Error('图片加载失败 '+key))
     img.src=url
   })))
@@ -60,19 +81,6 @@ const Art=(()=>{
     return '<svg class="art '+key+'" viewBox="'+r.join(' ')+'" preserveAspectRatio="xMidYMid '+fit+'" aria-hidden="true"><g clip-path="url(#crop-'+key+')"><use href="#atlas-'+file+'"/></g></svg>'
   }
   const mountains=['day','dusk','night']
-  function sky(c,theme,w,h,offset=0,pan=0,cover=false){
-    const key=mountains[theme]
-    const ratio=aspect(key)
-    const sw=Math.max(w*(cover?1:1.12),h*ratio*(cover?.72:.89))
-    const sh=cover?h:Math.max(h,sw/ratio*.82)
-    const sx=(w-sw)*(.5+pan*.495)
-    const sy=Math.min(0,(h-sh)*.37+offset)
-    paint(c,key,sx,sy,sw,sh,0,0)
-    if(sy+sh<h){
-      c.fillStyle=['#c9def6','#d6c5ef','#a3caec'][theme]
-      c.fillRect(0,sy+sh-1,w,h-sy-sh+1)
-    }
-  }
   function rope(c,w,h,phase,alpha=1){
     c.save()
     c.globalAlpha=alpha
@@ -93,5 +101,5 @@ const Art=(()=>{
     }
     c.restore()
   }
-  return {pics,frames,mountains,ready,paint,aspect,sheets,sprite,sky,rope}
+  return {pics,frames,mountains,ready,paint,aspect,sheets,sprite,rope}
 })()

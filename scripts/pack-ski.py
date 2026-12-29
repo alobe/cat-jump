@@ -23,8 +23,8 @@ def inline_script(match):
 def build():
     html = (ROOT / "index.html").read_text(encoding="utf-8")
     css = (ROOT / "style.css").read_text(encoding="utf-8")
-    html = html.replace('<link rel="stylesheet" href="style.css">', f"<style>\n{css}\n</style>")
-    html = re.sub(r'<script src="(.+?\.js)"></script>', inline_script, html)
+    html = re.sub(r'<link rel="stylesheet" href="style\.css(?:\?[^"]*)?">', lambda _: f"<style>\n{css}\n</style>", html)
+    html = re.sub(r'<script src="([^"?]+\.js)(?:\?[^"]*)?"></script>', inline_script, html)
     assert not re.search(r"<script src=|'art/.*?\.webp'|<link rel=\"stylesheet\"", html)
     payload = html.encode("utf-8")
     if len(sys.argv) > 1:

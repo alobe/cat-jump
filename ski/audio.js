@@ -1,7 +1,7 @@
 /* An original bell-and-bass score. Audio is only initialized on a user gesture. */
 const AlpineAudio=(()=>{
   'use strict'
-  let ac,mix,noise,hiss,filter,fx=true,music=true,running=false,next=0,beat=0,theme=0,lastCoin=0
+  let ac,mix,noise,hiss,filter,engine,throttle,fx=true,music=true,running=false,next=0,beat=0,theme=0,lastCoin=0
   const tunes=[
     [[0,4,7,11],[5,9,12,16],[7,11,14,19],[0,4,7,12],[-3,0,4,7],[5,9,12,16],[2,5,9,12],[7,11,14,17]],
     [[-3,0,4,7],[2,5,9,12],[5,9,12,16],[7,11,14,17],[0,4,7,11],[-3,0,4,9],[2,5,9,12],[4,8,11,14]],
@@ -25,6 +25,10 @@ const AlpineAudio=(()=>{
         filter=ac.createBiquadFilter();filter.type='lowpass';filter.frequency.value=700
         hiss=ac.createGain();hiss.gain.value=0
         src.connect(filter).connect(hiss).connect(mix);src.start()
+        engine=ac.createOscillator()
+        engine.type='triangle'
+        throttle=ac.createGain();throttle.gain.value=0
+        engine.connect(throttle).connect(mix);engine.start()
         next=ac.currentTime
       }
       if(ac.state==='suspended')ac.resume().catch(()=>{})
@@ -70,6 +74,10 @@ const AlpineAudio=(()=>{
       case 'gem':song([12,21,24],.043,.087);break
       case 'eject':case 'emerge':swish(.45,.46,2540);break
       case 'throw':swish(.23,.17,790);break
+      case 'dash':swish(.36,.29,3610);break
+      case 'surge':swish(.29,.31,1600);ping(95,245,.16,.097);break
+      case 'parry':swish(.17,.27,2800);ping(265,1140,.23,.12);song([12,19,24],.05,.09);break
+      case 'canopy':ping(434,1340,.47,.088);swish(.47,.25,2400);break
       case 'bounce':ping(194,895,.31,.14,0,'triangle');break
       case 'grind':swish(.91,.3,3300);ping(729,947,.57,.034);break
       case 'coin':
@@ -85,23 +93,32 @@ const AlpineAudio=(()=>{
   }
   function set(options){
     fx=options.fx;music=options.music
-    if(ac&&!fx)hiss.gain.setTargetAtTime(0,ac.currentTime,.06)
+    if(ac&&!fx)quiet()
+  }
+  function quiet(){
+    hiss.gain.setTargetAtTime(0,ac.currentTime,.034)
+    throttle.gain.setTargetAtTime(0,ac.currentTime,.034)
   }
   function play(on){
     running=on
     if(!ac)return
     next=ac.currentTime+.2
-    if(!on)hiss.gain.setTargetAtTime(0,ac.currentTime,.034)
+    if(!on)quiet()
     else beat=0
   }
   function update(s,world){
     if(!running||!ac||ac.state!=='running')return
     const now=ac.currentTime
     theme=world
-    const surf=s.mode==='air'?.016:s.duck?.104:.062
+    const sled=s.machine==='sled',drill=s.machine==='drill',glider=s.machine==='glider'
+    const m=s.motion
+    const rev=s.v*(sled?.152:.099)+m.accel*11+Math.sin(m.drive*.105)*3
+    engine.frequency.setTargetAtTime(Math.max(45,rev+(sled?37+47*m.stance:26+72*m.depth)),now,.066)
+    throttle.gain.setTargetAtTime(fx?(sled?.068+.064*m.stance:drill?.058+.063*m.depth:0):0,now,.055)
+    const surf=glider?.047+.049*Math.max(0,m.bank):s.mode==='air'?.016:s.duck?.104:.062
     const gain=fx?(surf+s.v/12500+Math.max(0,1-s.lead/27)*.22):0
     hiss.gain.setTargetAtTime(gain,now,.094)
-    filter.frequency.setTargetAtTime(s.mode==='air'?491:s.v*2.6,now,.069)
+    filter.frequency.setTargetAtTime(glider?1010+557*m.bank:drill?1624-629*m.depth:s.mode==='air'?491:s.v*2.6,now,.069)
     if(!music)return
     if(next<now-.15)next=now
     while(next<now+.11){

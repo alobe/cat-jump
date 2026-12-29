@@ -185,3 +185,165 @@ test('blocked storage, corrupt JSON and out-of-range values fall back gracefully
     assert.equal(l.save(),false)
   }
 })
+
+// Use authored terrain, approaching the first instance without earlier bonuses.
+function approach(stage,kind,cat=0){
+  const s=S.create(stage,cat,17)
+  const o=s.items.find(x=>x.kind===kind)
+  s.items=[o];s.x=o.x-705;s.y=S.ground(s.x,stage);s.v=400
+  return {s,o}
+}
+test('feet, suspension, bank and depth move continuously across input edges',()=>{
+  for(const gear of ['plain',...S.machines]){
+    const s=S.create(0,0,8,gear),m=s.motion
+    s.items=[]
+    S.duck(s,true)
+    assert.equal(m.stance,0)
+    S.tick(s)
+    assert.ok(m.stance>0&&m.stance<.25)
+    const first=m.drive
+    until(s,()=>s.time>.51)
+    assert.ok(m.stance>.99&&m.drive>first)
+    if(gear==='glider')assert.ok(m.bank>.9)
+    if(gear==='drill')assert.ok(m.depth>.99)
+    S.duck(s,false)
+    const depth=m.depth
+    S.tick(s)
+    assert.ok(m.stance>.72&&m.stance<1)
+    assert.ok(Math.abs(m.depth-depth)<.065)
+    until(s,()=>s.time>1.21)
+    assert.ok(m.stance<.001&&m.depth<.001)
+  }
+})
+test('right-facing drivetrain and stride advance only with simulated travel',()=>{
+  for(const gear of ['sled','drill']){
+    const s=S.create(2,0,74,gear)
+    s.items=[]
+    for(let i=0;i<460;i++){
+      const {x,motion:{drive,drill,stride}}=s
+      if(i===60)S.duck(s,true)
+      if(i===175)S.duck(s,false)
+      S.tick(s)
+      assert.ok(s.x>x&&s.motion.drive>drive&&s.motion.drill>drill&&s.motion.stride>stride)
+    }
+    const before=structuredClone(s.motion)
+    s.ended='finish'
+    for(let i=0;i<30;i++)S.tick(s)
+    assert.deepEqual(s.motion,before)
+  }
+})
+test('a held flip spins up gradually and the landing spring settles',()=>{
+  const s=S.create()
+  s.items=[]
+  S.jump(s,true)
+  until(s,()=>s.spin>0)
+  assert.ok(s.spinSpeed>0&&s.spinSpeed<.5)
+  until(s,()=>s.time>.4)
+  assert.ok(s.spinSpeed>1.5)
+  until(s,()=>s.mode==='ground')
+  assert.equal(s.flips,1)
+  assert.ok(s.motion.compressionV>6)
+  until(s,()=>s.time>1.7)
+  assert.ok(Math.abs(s.motion.compression)<.25)
+})
+test('a late tap buffers exactly one jump across a landing',()=>{
+  const s=S.create()
+  s.items=[]
+  S.jump(s,true);S.jump(s,false)
+  until(s,()=>s.vy>100&&S.ground(s.x,s.stage)-s.y<48)
+  S.jump(s,true);S.jump(s,false)
+  assert.ok(s.jumpBuffer>0)
+  until(s,()=>s.vy<0)
+  assert.equal(s.jumpBuffer,0)
+  assert.equal(s.events.filter(e=>e.type==='jump').length,2)
+  until(s,()=>s.mode==='ground')
+  assert.equal(s.events.filter(e=>e.type==='land').length,2)
+})
+test('approach, hit and clean pass produce different outcomes and no double contacts',()=>{
+  for(const kind of ['fox','spike']){
+    const {s,o}=approach(0,kind)
+    const initial=o.x
+    until(s,()=>o.x<initial)
+    assert.ok(kind==='fox'?o.dashAt:o.roll)
+    until(s,()=>o.used)
+    assert.equal(o.outcome,'hit')
+    assert.equal(s.crashes,1)
+    const clean=approach(0,kind)
+    until(clean.s,()=>clean.o.x-clean.s.x<170)
+    S.jump(clean.s,true);S.jump(clean.s,false)
+    until(clean.s,()=>clean.o.used)
+    assert.equal(clean.o.outcome,'pass')
+    const at=clean.o.x
+    until(clean.s,()=>clean.s.time>clean.o.outAt+.16)
+    assert.ok(clean.o.x<at)
+    assert.equal(clean.s.crashes,0)
+  }
+})
+test('the mole breaks the surface once and low flyers can be ducked',()=>{
+  const {s,o}=approach(1,'mole')
+  until(s,()=>o.popAt)
+  assert.ok(o.x-s.x>185)
+  until(s,()=>o.used)
+  assert.equal(s.events.filter(e=>e.type==='surge').length,1)
+  for(const [stage,kind] of [[0,'bat'],[1,'jelly']]){
+    const {s,o}=approach(stage,kind)
+    S.duck(s,true)
+    until(s,()=>o.used)
+    assert.equal(o.outcome,'pass')
+    assert.equal(s.crashes+s.canopies,0)
+  }
+})
+test('the open canopy rewards a descending board with a gust',()=>{
+  for(const stage of [1,2]){
+    const {s,o}=approach(stage,'jelly')
+    until(s,()=>(o.x-s.x)/s.v<.78)
+    S.jump(s,true);S.jump(s,false)
+    until(s,()=>o.used)
+    assert.equal(o.outcome,'bounce')
+    assert.equal(s.canopies,1)
+    assert.ok(s.vy<0&&s.boost>0&&s.mode==='air')
+  }
+})
+test('a fresh counter deflects a single projectile, holding early does not',()=>{
+  for(const timing of ['early','timed','late']){
+    const {s}=approach(1,'monkey')
+    until(s,()=>s.items.length>1)
+    const ball=s.items[1]
+    if(timing==='timed')until(s,()=>ball.x-s.x<174)
+    if(timing==='late')until(s,()=>ball.used)
+    S.duck(s,true)
+    if(timing!=='early')S.duck(s,false)
+    until(s,()=>ball.used)
+    const win=timing==='timed'
+    assert.equal(ball.outcome,win?'parry':'hit')
+    assert.equal(s.parries,win?1:0)
+    assert.equal(s.crashes,win?0:1)
+    assert.equal(s.events.filter(e=>e.type==='parry').length,s.parries)
+    assert.equal(s.events.filter(e=>e.type==='throw').length,1)
+  }
+})
+test('approaching a running friend transfers the seat, then restores the board',()=>{
+  const {s,o}=approach(0,'yeti'),x=o.x
+  until(s,()=>o.used)
+  assert.ok(o.x>x)
+  assert.equal(s.motion.prior,'plain')
+  assert.equal(s.motion.form,'yeti')
+  assert.equal(s.motion.switchAt,s.time)
+  until(s,()=>!s.ride)
+  assert.equal(s.motion.form,'plain')
+  assert.equal(s.motion.prior,'yeti')
+  assert.equal(s.events.filter(e=>e.type==='ride').length,1)
+})
+test('special skills transfer off the saddle instead of leaving two riders active',()=>{
+  for(const cat of [0,1]){
+    const {s,o}=approach(0,'yeti',cat)
+    until(s,()=>o.used)
+    s.charge=100
+    assert.ok(S.power(s))
+    S.tick(s)
+    assert.equal(s.ride,0)
+    assert.equal(s.motion.prior,'yeti')
+    assert.equal(s.motion.form,'plain')
+    assert.ok(s.power>4)
+  }
+})

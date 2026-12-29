@@ -41,6 +41,64 @@ const Slopes=(()=>{
     '16:flat 66:log 119:mole 172:jelly 236:ramp 301:monkey 345:glider 385:ice 432:fox 481:mole 543:bat 590:bunny 636:rail 696:shield 740:fox 796:monkey 843:ice 885:yeti 931:log 973:spike 1030:jelly 1077:ice 1123:ramp 1196:mole 1245:drill 1291:rock 1331:ice 1373:spike 1439:bat 1483:fox 1532:bunny',
     '18:flat 69:ice 112:bat 152:fox 195:ramp 257:mole 294:jelly 339:drill 378:ice 415:monkey 453:spike 497:log 552:bunny 593:rail 666:mole 704:bat 733:shield 777:monkey 821:fox 866:sled 899:ice 934:spike 969:mole 1004:rock 1041:fox 1094:jelly 1135:bunny 1177:ramp 1236:bat 1275:glider 1313:ice 1352:monkey 1392:rock 1436:spike 1486:fox 1528:bat 1570:mole 1618:yeti 1650:ice 1686:monkey 1722:log 1778:jelly 1819:bunny 1862:fox 1903:ice'
   ]
+  // Animation lives on the same fixed clock as collision. Nothing advances when paused.
+  function newMotion(form){
+    return {
+      form,prior:form,switchAt:-2,stance:0,air:0,fall:0,depth:0,bank:0,wing:0,
+      compression:0,compressionV:0,pitch:0,pitchV:0,depthV:0,deck:0,deckV:0,roll:0,rollV:0,drive:0,drill:0,stride:0,
+      push:0,pushV:0,drift:0,accel:0,bump:0,bumpV:0,carve:0,carveV:0,
+      kickAt:-10,slamAt:-10,liftAt:-10,foot:0,duckAt:-10
+    }
+  }
+  function spring(m,k,target,kp,drag,dt){
+    const v=k+'V'
+    m[v]+=((target-m[k])*kp-m[v]*drag)*dt
+    m[k]+=m[v]*dt
+  }
+  function updateMotion(s,dt,prevSpeed){
+    const m=s.motion
+    const form=s.machine||(s.ride>0?'yeti':'plain')
+    if(form!==m.form){
+      m.prior=m.form
+      m.form=form
+      m.switchAt=s.time
+      m.compressionV+=4.8
+    }
+    const onSnow=s.mode==='ground'
+    const inAir=s.mode==='air'
+    const fall=s.mode==='fallen'
+    const flying=s.machine==='glider'
+    const stride=s.v*dt
+    const actualSlope=slope(s.x,s.stage)
+    const slopeSpeed=(actualSlope-slope(s.x-stride,s.stage))/dt
+    const relativeV=s.vy-s.v*actualSlope
+    const airTilt=inAir?clamp(relativeV/1620,-.40,.32):0
+    const curve=onSnow?clamp(-slopeSpeed,-1,1):0
+    const respond=(k,v,rate)=>{m[k]=mix(m[k],v,1-Math.exp(-rate*dt))}
+    respond('stance',s.duck?1:0,s.duck?21:12)
+    respond('fall',fall?1:0,fall?13:10)
+    respond('air',inAir?1:0,inAir?14:22)
+    spring(m,'depth',s.buried,598,42,dt)
+    if(m.depth<.0005&&s.buried===0)m.depth=m.depthV=0
+    respond('accel',clamp((s.v-prevSpeed)/dt/510,-1,1),10)
+    respond('bank',flying?(s.duck?1:s.jumpHeld?-1:.25):0,7.5)
+    respond('wing',flying?1:0,11)
+    respond('drift',inAir?clamp(relativeV/580,-1,1):0,15)
+    spring(m,'compression',curve*.16,355,21,dt)
+    spring(m,'bump',onSnow?curve*2.7+Math.sin(s.x*.033)*.85+Math.sin(s.x*.063)*.44:0,530,29,dt)
+    spring(m,'push',clamp((s.v-353)*.125+(s.duck?5:0),-25,36),53,13,dt)
+    spring(m,'carve',onSnow?curve*.076:0,179,21,dt)
+    // Follow pitch, not the absolute spin angle. The board pivots about the deck on snow.
+    spring(m,'deck',onSnow||s.mode==='rail'?s.tilt-Math.atan(actualSlope):0,675,43,dt)
+    spring(m,'roll',0,675,42,dt)
+    const pitch=flying?m.bank*.24:inAir?airTilt:0
+    spring(m,'pitch',pitch,431,34,dt)
+    m.drive+=stride*(onSnow?Math.hypot(1,actualSlope):.68)
+    m.drill+=dt*(s.buried>.2?23:12)
+    m.stride+=stride/(onSnow?181:334)
+    m.foot+=dt*(3+s.v/63)
+  }
+
   function ground(x,level){
     const a=level===3?1.4:level
     return (.205+a*.035)*x+Math.sin(x/375+a)*86+Math.sin(x/171-.75)*31+Math.sin(x/89+.5)*5
@@ -64,11 +122,11 @@ const Slopes=(()=>{
       const t=clamp((sim.time-o.start)/.66,0,1)
       y-=75*(1-t)+51*Math.sin(Math.PI*t)
     }
-    if(o.kind==='monkey'&&o.thrown)y+=clamp((sim.time-o.thrown)/.37,0,1)*140
-    if(o.kind==='bat')y+=6*Math.sin(sim.time*5+o.x)
-    if(o.kind==='spike')y-=Math.abs(Math.sin(sim.time*5+o.x))*7
-    if(o.kind==='mole')y+=o.h*clamp((o.x-sim.x-180)/125,0,1)
-    if(o.kind==='yeti')y-=Math.abs(Math.sin(sim.time*4.6))*8
+    if(o.kind==='monkey'&&o.thrown)y+=clamp((sim.time-o.thrown-.38)/.32,0,1)*107
+    if(o.kind==='bat')y+=6*Math.sin(sim.time*5+o.x)-clamp((o.x-sim.x-124)/326,0,1)**2*126
+    if(o.kind==='spike')y-=Math.abs(Math.sin(sim.time*7+o.x*.01))*5
+    if(o.kind==='mole')y-=Math.sin(Math.PI*clamp((211-o.x+sim.x)/175,0,1))*13
+    if(o.kind==='yeti')y-=Math.abs(Math.sin(sim.time*5.6))*4
     if(o.kind==='bolt'||o.kind==='shield'||o.kind==='coin')y+=4*Math.sin(sim.time*4+o.x*.01)
     return y
   }
@@ -173,6 +231,7 @@ const Slopes=(()=>{
   }
   function create(stage=0,cat=0,seed=Date.now(),starter='plain'){
     const s={
+      motion:newMotion(machines.includes(starter)?starter:'plain'),spinSpeed:0,parries:0,canopies:0,
       machine:null,machineTime:0,buried:0,flightTarget:0,mounts:0,rings:0,gems:0,bounces:0,
       stage,cat,seed:seed>>>0,cursor:18*M,count:0,lastKind:'',finish:tracks[stage].metres*M,
       x:0,y:ground(0,stage),v:285+stage*16,vy:0,tilt:Math.atan(slope(0,stage)),time:0,
@@ -208,6 +267,9 @@ const Slopes=(()=>{
     emit(s,'style',{title,add})
   }
   function takeoff(s,strength,event){
+    s.motion.liftAt=s.time
+    s.motion.compressionV-=6
+    s.spinSpeed=0
     s.mode='air'
     s.rail=null
     s.vy=-strength+clamp(s.v*Math.sin(s.tilt)*.55,-80,80)
@@ -249,7 +311,7 @@ const Slopes=(()=>{
     }else{
       s.released=false
       if(s.grace>0){s.grace=0;s.vy-=85}
-      else if(s.vy>0&&ground(s.x,s.stage)-s.y<59)s.jumpBuffer=.115
+      else if(s.vy>0&&ground(s.x,s.stage)-s.y<76)s.jumpBuffer=.148
     }
   }
   function duck(s,on){
@@ -257,6 +319,13 @@ const Slopes=(()=>{
     if(!on&&s.duck&&s.machine==='drill'&&s.buried>.25&&s.mode==='ground'){
       s.buried=0;s.invuln=.6
       takeoff(s,522,'emerge')
+    }
+    if(on&&!s.duck){
+      s.motion.duckAt=s.time
+      if(canCounter(s)){
+        const ball=incoming(s)
+        if(ball)s.motion.kickAt=s.time+Math.max(0,(ball.x-s.x-93)/(s.v+192)-.135)
+      }
     }
     s.duck=on
     if(on&&s.mode==='air'){s.released=true;s.jumpBuffer=0}
@@ -266,6 +335,7 @@ const Slopes=(()=>{
     s.charge=0
     if(s.mode==='fallen')recover(s)
     if(s.machine)dismount(s)
+    s.ride=0
     s.power=4.6
     s.v=Math.max(s.v,s.cat===0?498:548)
     if(!s.cat&&s.mode!=='air')takeoff(s,440,'jump')
@@ -283,6 +353,8 @@ const Slopes=(()=>{
       emit(s,'block',{reason})
       return
     }
+    s.motion.slamAt=s.time
+    s.motion.roll=s.motion.rollV=0
     s.crashes++
     s.lead-=s.stage===0?7:9
     s.v=113
@@ -299,6 +371,13 @@ const Slopes=(()=>{
     const fraction=s.spin%1
     const turns=Math.floor(s.spin)+(fraction>=.74?1:0)
     const bad=fraction>.26&&fraction<.74
+    const impact=clamp((s.vy-s.v*slope(s.x,s.stage))/620,.38,1.44)
+    // Ease the final few degrees rather than snapping the board to level.
+    if(!bad)s.motion.roll-=clamp((s.spin-turns)*TURN,-.74,.74)
+    s.motion.compressionV+=22*impact
+    s.motion.bumpV+=128*impact
+    s.motion.pitchV+=1.7*impact
+    s.spinSpeed=0
     s.y=y
     s.vy=0
     s.mode=rail?'rail':'ground'
@@ -307,7 +386,7 @@ const Slopes=(()=>{
     s.landing=.17
     s.spin=s.airTime=s.grace=0
     s.turns=0
-    emit(s,'land')
+    emit(s,'land',{impact})
     if(bad)crash(s,'空翻失衡')
     if(s.mode==='fallen')return
     if(!bad&&turns){
@@ -323,18 +402,18 @@ const Slopes=(()=>{
       combo(s,90,'雪轨滑行')
       emit(s,'grind')
     }
-    if(s.jumpBuffer>0)takeoff(s,550,'jump')
+    if(s.jumpBuffer>0&&!s.duck)takeoff(s,550,'jump')
   }
   function airborne(s,dt,g,baseTilt){
     s.airTime+=dt
     const flying=s.power>0&&s.cat===0
     if(s.machine==='glider'){
-      const old=s.flightTarget
       s.flightTarget=clamp(s.flightTarget+(s.duck?-420:s.jumpHeld?276:s.airTime<.78?0:-94)*dt,39,247)
       const h=ground(s.x-s.v*dt,s.stage)-s.y
-      const height=mix(h,s.flightTarget,1-Math.exp(-dt*6.7))
-      s.y=g-height
-      s.vy=(old-s.flightTarget)/dt
+      // Use the wing's actual vertical speed rather than teleporting to a new
+      // altitude. The control bar sets a target and the craft banks into it.
+      s.vy+=((h-s.flightTarget)*94-s.vy*17.3)*dt
+      s.y=g-clamp(h-s.vy*dt,0,252)
       s.tilt=clamp(baseTilt*.28+s.vy*.00073,-.27,.3)
       s.spin=0
       return
@@ -348,13 +427,20 @@ const Slopes=(()=>{
     const clear=g-s.y
     const fraction=s.spin%1
     const active=s.jumpHeld&&!s.released&&!s.duck&&s.airTime>.145
-    const rate=(s.cat===0?1.79:1.61)
-    if(active&&(s.spin<.96||fraction>.07&&fraction<.96||clear>138&&s.vy<95||flying&&s.power>.5)){
-      s.spin+=rate*dt
-    }else if(fraction>.0001){
-      const target=Math.round(s.spin)
-      const step=dt*(s.duck?3.6:2.05)
-      s.spin+=clamp(target-s.spin,-step,step)
+    // Build angular momentum. Near a safe landing, smoothly brake towards the
+    // nearest full turn. Holding down tucks the legs and speeds up that recovery.
+    const turning=active&&(s.spin<.93||fraction>.07&&fraction<.93||clear>138&&s.vy<95||flying&&s.power>.5)
+    if(turning){
+      s.spinSpeed=mix(s.spinSpeed,s.cat===0?1.96:1.81,1-Math.exp(-dt*20))
+      s.spin+=s.spinSpeed*dt
+    }else{
+      const delta=Math.round(s.spin)-s.spin
+      const top=s.duck?3.9:2.45
+      s.spinSpeed=mix(s.spinSpeed,clamp(delta*(s.duck?27:17),-top,top),1-Math.exp(-dt*(s.duck?48:31)))
+      const step=s.spinSpeed*dt
+      if(Math.abs(delta)<.001||step*delta>0&&Math.abs(step)>=Math.abs(delta)){
+        s.spin=Math.round(s.spin);s.spinSpeed=0
+      }else s.spin=Math.max(0,s.spin+step)
     }
     if(Math.floor(s.spin+.01)>s.turns){
       s.turns=Math.floor(s.spin+.01)
@@ -394,18 +480,44 @@ const Slopes=(()=>{
   // is recovering. A monkey retreats after its single throw.
   function creatures(s,dt){
     for(const o of s.items){
-      if(o.used||o.x-s.x>700||o.x<s.x-200)continue
+      if((o.used&&o.outcome!=='pass')||o.x-s.x>700||o.x<s.x-510)continue
       const d=o.x-s.x
+      if(o.kind==='yeti')o.x+=dt*68
       if(o.kind==='monkey'&&!o.thrown&&d<463){
         o.thrown=s.time
         const p=insert(s,'snowball',o.x-24)
         p.start=s.time
         emit(s,'throw',{x:o.x,y:ground(o.x,s.stage)-81})
       }
-      if(o.kind==='monkey'&&s.time-o.thrown>.44)o.used=true
-      if(o.kind==='fox'&&d<425)o.x-=dt*146
+      if(o.kind==='monkey'&&s.time-o.thrown>.72)o.used=true
+      if(o.kind==='spike'&&d<246){
+        o.roll=(o.roll||0)+dt*94
+        o.x-=dt*94
+      }
+      if(o.kind==='mole'&&!o.popAt&&d<215){
+        o.popAt=s.time
+        emit(s,'surge',{kind:'mole',x:o.x,y:ground(o.x,s.stage)})
+      }
+      if(o.kind==='fox'&&d<425){
+        if(!o.dashAt){o.dashAt=s.time;emit(s,'dash',{kind:'fox',x:o.x,y:ground(o.x,s.stage)})}
+        o.x-=dt*146
+      }
       if(o.kind==='snowball')o.x-=dt*192
     }
+  }
+  // Remember how contact ended so a clean dodge keeps scrolling past, while
+  // hits, rebounds and deflections continue along their own trajectories.
+  function resolve(s,o,outcome){
+    o.used=true
+    o.outcome=outcome
+    o.outAt=s.time
+    o.outY=pose(o,s)
+  }
+  function canCounter(s){
+    return s.mode==='ground'&&!s.machine&&!s.ride&&!s.power
+  }
+  function incoming(s){
+    return s.items.find(o=>o.kind==='snowball'&&!o.used&&o.x>s.x&&o.x-s.x<88+(s.v+192)*.25)
   }
   function interact(s,o){
     const dx=o.x-s.x,k=o.kind
@@ -455,6 +567,19 @@ const Slopes=(()=>{
       if((Math.abs(dx)<48&&flight)||(Math.abs(dx)<42&&Math.abs(dy)<(s.ride>0?113:s.power>0?180:66)))collect(s,o)
       return
     }
+    if(k==='snowball'&&canCounter(s)&&dx>0&&dx<93&&s.time-s.motion.duckAt<.28){
+      resolve(s,o,'parry')
+      s.motion.duckAt=-10
+      if(s.time-s.motion.kickAt>.22)s.motion.kickAt=s.time
+      o.windUp=clamp(.108-(s.time-s.motion.kickAt),0,.108)
+      o.kickV=s.v
+      s.parries++
+      s.v+=29
+      energy(s,16)
+      combo(s,168,'雪球回击')
+      emit(s,'parry',{x:o.x,y:o.outY-25})
+      return
+    }
     if(Math.abs(dx)>o.w*.3+19)return
     if(k==='yeti'){
       if(Math.abs(s.y-y)<147&&!s.machine&&!s.power){
@@ -463,7 +588,7 @@ const Slopes=(()=>{
         s.v=Math.max(468,s.v)
         if(s.mode==='ground')takeoff(s,578,'jump')
         energy(s,18)
-        combo(s,120,'雪怪搭档')
+        combo(s,120,'雪团团搭档')
         emit(s,'ride')
       }
       return
@@ -472,17 +597,19 @@ const Slopes=(()=>{
     const overhead=k==='bat'||k==='jelly'
     const underground=s.machine==='drill'&&s.buried>.42
     const bonus=s.ride>0||s.power>0&&s.cat===1||s.machine==='sled'&&s.duck||s.machine==='drill'&&!overhead
-    if(underground){o.used=true;return}
-    if(k==='bunny'&&!bonus&&!flight&&!s.machine&&s.mode==='air'&&s.vy>20&&s.y<y-o.h*.52&&s.y>y-o.h-62){
-      o.used=true
+    if(underground){resolve(s,o,'pass');return}
+    const canopy=k==='jelly',pad=canopy?y-o.h*.41:y-o.h
+    if((k==='bunny'||canopy)&&!bonus&&!flight&&!s.machine&&s.mode==='air'&&s.vy>20&&s.y<pad+o.h*.48&&s.y>pad-(canopy?29:62)){
+      resolve(s,o,'bounce')
       // The spring catches the board and rights it even during a partial rotation.
       s.spin=Math.floor(s.spin+.25)
-      land(s,y-o.h)
+      land(s,pad)
       if(s.mode==='ground'){
-        takeoff(s,663,'bounce')
-        s.bounces++
-        energy(s,13)
-        combo(s,148,'弹簧借力')
+        takeoff(s,canopy?538:663,canopy?'canopy':'bounce')
+        if(canopy){s.canopies++;s.boost=Math.max(1.28,s.boost)}
+        else s.bounces++
+        energy(s,canopy?17:13)
+        combo(s,canopy?175:148,canopy?'踏伞乘风':'弹簧借力')
       }
       return
     }
@@ -492,14 +619,14 @@ const Slopes=(()=>{
     const top=centre-o.h*(overhead?.39:.81)
     const bottom=overhead?centre+o.h*.41:centre+4
     if(head<bottom&&feet>top){
-      o.used=true
+      resolve(s,o,bonus?'smash':flight?'pass':'hit')
       if(bonus){
         s.smash++
         combo(s,90,'撞碎'+o.name)
         emit(s,'smash',{x:o.x,y,kind:k})
       }else if(!flight)crash(s,o.name)
     }else if(dx<4){
-      o.used=true
+      resolve(s,o,'pass')
       if(!flight){
         energy(s,4)
         combo(s,36,overhead&&s.duck?'贴雪穿行':'飞越'+o.name)
@@ -561,6 +688,7 @@ const Slopes=(()=>{
     }
     creatures(s,dt)
     for(const item of s.items)interact(s,item)
+    updateMotion(s,dt,prevSpeed)
     const pursuit=s.stage===3?359+Math.min(297,s.time*1.53):[313,352,394][s.stage]
     const relative=(s.v-pursuit)/M
     s.lead=clamp(s.lead+dt*(relative<0?relative:relative*.42),0,78)
@@ -576,6 +704,6 @@ const Slopes=(()=>{
     const t=tracks[s.stage]
     return [s.ended==='finish',s.flips>=t.flip,s.coins>=t.coin]
   }
-  return {create,tick,jump,duck,power,ground,slope,pose,railY,medals,tracks,cats,vehicles,machines,objects,dangers,M,STEP,clamp,mix}
+  return {create,tick,jump,duck,power,canCounter,incoming,ground,slope,pose,railY,medals,tracks,cats,vehicles,machines,objects,dangers,M,STEP,clamp,mix}
 })()
 if(typeof module!=='undefined'&&module.exports)module.exports=Slopes

@@ -128,25 +128,64 @@ const Snow=(()=>{
     const fade=s.stage===3?clamp((era%1-.91)/.09,0,1):0
     return {theme,fade}
   }
+  // Cache the static sky/haze and the snow texture/gradient per light setting.
+  // Cable cars, trees, track deformation and contacts stay on the live canvas.
+  function surface(w,h,scale,draw){
+    const image=document.createElement('canvas')
+    image.width=Math.ceil(w*scale);image.height=Math.ceil(h*scale)
+    const c=image.getContext('2d',{alpha:false})
+    c.scale(image.width/w,image.height/h)
+    c.imageSmoothingQuality='high'
+    draw(c)
+    return image
+  }
+  function scenery(v,theme){
+    if(v.cache.has(theme))return v.cache.get(theme)
+    const {W,H}=v,t=colorSets[theme]
+    const ph=H*(W/H<1?.8:.93)
+    const key=Art.mountains[theme],ratio=Art.aspect(key)
+    const sw=Math.max(W*1.12,ph*ratio*.89),sh=Math.max(ph,sw/ratio*.82)
+    const scale=Math.min(v.pixel,Math.sqrt(2350000/(sw*H)),3870/sw)
+    const sky=surface(sw,H*.89,scale,c=>{
+      c.fillStyle=t.fog;c.fillRect(0,0,sw,H)
+      paint(c,key,0,(ph-sh)*.37,sw,sh,0,0)
+      const haze=c.createLinearGradient(0,H*.32,0,H*.77)
+      haze.addColorStop(0,t.fog+'00');haze.addColorStop(1,t.fog+'ee')
+      c.fillStyle=haze;c.fillRect(0,H*.30,sw,H*.7)
+    })
+    const pw=1150
+    const powder=surface(pw,H,Math.min(v.pixel,1.35),c=>{
+      const grad=c.createLinearGradient(0,H*.48,0,H)
+      grad.addColorStop(0,t.snow);grad.addColorStop(.38,t.lip);grad.addColorStop(1,t.base)
+      c.fillStyle=grad;c.fillRect(0,0,pw,H)
+      c.globalAlpha=theme===0?.81:.47
+      c.drawImage(Art.pics.powder,0,H*.42,pw,Math.max(pw*.5,H*.58))
+    })
+    const layer={sky,powder,ratio:sw/H,pw}
+    if(v.cache.size>1)v.cache.delete(v.cache.keys().next().value)
+    v.cache.set(theme,layer)
+    return layer
+  }
   function background(c,v,s){
     const {W,H,theme,fade,world,dy,tones}=v
     const time=s.time,portrait=W/H<1
-    const ph=portrait?H*.8:H*.93
     const offset=clamp(dy*.2,-32,32)
-    const pan=Math.sin(world*.000144-1)
-    Art.sky(c,theme,W,ph,offset,pan)
-    if(fade){
-      c.globalAlpha=fade
-      Art.sky(c,(theme+1)%3,W,ph,offset,pan)
-      c.globalAlpha=1
+    // The next endless backdrop fades in at its left edge.
+    const pan=s.stage===3?s.x/(620*M)%1:clamp(s.x/s.finish,0,1)
+    function layer(id,q){
+      const {sky,ratio}=scenery(v,id)
+      const sw=H*ratio
+      c.drawImage(sky,(W-sw)*q,Math.min(0,offset*.36),sw,H*.89)
     }
-    c.fillStyle=tones.fog
-    c.fillRect(0,ph-1,W,H-ph+1)
-    if(theme===0)Art.rope(c,W,H*.88,(s.x*.000141+time*.003+.31)%1.2,.82)
-    const haze=c.createLinearGradient(0,H*.32,0,H*.77)
-    haze.addColorStop(0,tones.fog+'00')
-    haze.addColorStop(1,tones.fog+'ee')
-    c.fillStyle=haze;c.fillRect(0,H*.30,W,H*.7)
+    // These caches are already prefiltered to screen size. A second expensive
+    // downsampling pass would blur detail and delay the next input frame.
+    c.imageSmoothingQuality='low'
+    layer(theme,pan)
+    if(fade){
+      c.globalAlpha=fade;layer((theme+1)%3,0);c.globalAlpha=1
+    }
+    c.imageSmoothingQuality='high'
+    if(theme===0)Art.rope(c,W,H*.88,(1.51-(s.x*.000077+time*.008)%1.2)%1.2,.82)
     // A middle-distance tree line moves more slowly than the foreground.
     const center=H*(portrait?.65:.75)+offset
     for(let i=Math.floor(world*.39/188)-2;i<Math.ceil((world*.39+W)/188)+2;i++){
@@ -209,20 +248,16 @@ const Snow=(()=>{
     c.beginPath();c.moveTo(-30,H+40)
     for(let x=start;x<end+14;x+=14)c.lineTo(x-world,Y(x))
     c.lineTo(W+36,H+50);c.closePath()
-    const grad=c.createLinearGradient(0,H*.48,0,H)
-    grad.addColorStop(0,t.snow);grad.addColorStop(.38,t.lip);grad.addColorStop(1,t.base)
-    c.fillStyle=grad;c.fill()
     c.save();c.clip()
-    const pw=1150,ph=pw*.5
-    c.globalAlpha=v.theme===0?.81:.47
+    const {powder,pw}=scenery(v,v.theme)
+    c.imageSmoothingQuality='low'
     for(let i=Math.floor(world/pw);i<=(world+W)/pw;i++){
       c.save()
       c.translate(i*pw-world+(i%2?pw:0),0)
       if(i%2)c.scale(-1,1)
-      c.drawImage(Art.pics.powder,0,H*.42,pw,Math.max(ph,H*.58))
+      c.drawImage(powder,0,0,pw+.55,H)
       c.restore()
     }
-    c.globalAlpha=1
     c.beginPath()
     for(let x=start;x<end+14;x+=14)c.lineTo(x-world,Y(x))
     for(const [sw,color] of [[184,t.base+'39'],[147,t.lip+'dd'],[125,t.snow+'ad'],[22,t.snow]]){
@@ -240,11 +275,35 @@ const Snow=(()=>{
       if(i%6===0)sparkle(c,x-world,y,2+hash(i)*6,'#ffffffde')
       else spread(c,x-world,y,hash(i*23)*14+1,1+hash(i*47)*1.1,i%3?t.blue+'26':'#fff',v.slope(x))
     }
+    // A single variable-depth ribbon follows the drill through the snow.
+    // Draw each tunnel once to keep alpha and edge thickness frame-independent.
+    let tunnel=[]
+    function cut(){
+      if(tunnel.length>1){
+        c.beginPath()
+        for(const p of tunnel)c.lineTo(p.x-world,Y(p.x)+p.depth*17)
+        for(let j=tunnel.length-1;j>=0;j--){
+          const p=tunnel[j]
+          c.lineTo(p.x-world,Y(p.x)+p.depth*155)
+        }
+        c.closePath();c.fillStyle=t.base+'90';c.fill()
+        c.strokeStyle=t.deep+'95';c.lineWidth=5;c.stroke()
+        c.beginPath()
+        for(const p of tunnel)c.lineTo(p.x-world,Y(p.x)+p.depth*149)
+        c.strokeStyle='#c8faff';c.lineWidth=6;c.stroke()
+      }
+      tunnel=[]
+    }
+    for(const p of v.trail){
+      if(p.depth>.02)tunnel.push(p)
+      else if(tunnel.length)cut()
+    }
+    if(tunnel.length)cut()
     // Track carved by the rear edge of the moving board.
     c.lineCap='round'
     for(let i=1;i<v.trail.length;i++){
       const a=v.trail[i-1],b=v.trail[i]
-      if(a.track&&b.track){
+      if(a.track&&b.track&&b.depth<.04){
         line(c,a.x-world,Y(a.x)+2,b.x-world,Y(b.x)+2,5,t.deep+'89')
         line(c,a.x-world,Y(a.x)+6,b.x-world,Y(b.x)+6,2,'#fff')
       }
@@ -290,6 +349,7 @@ const Snow=(()=>{
 
   function drawItem(c,o,v,s){
     const key=o.kind
+    if(Encounters.has(key)||o.outcome&&o.outcome!=='pass')return Encounters.draw(c,o,v,s)
     const x=o.x-v.world,y=v.Z(o.x,pose(o,s)),base=v.Y(o.x),t=s.time
     const theta=v.slope(o.x)
     if(key==='ring'){
@@ -312,18 +372,6 @@ const Snow=(()=>{
       sparkle(c,x-12,y-14,7+Math.sin(t*6)*4,'white')
       return
     }
-    if(Slopes.machines.includes(key)){
-      c.save()
-      const a=base+Math.sin(t*5)*6
-      spread(c,x,base,o.w*.5,8,'#193e8973')
-      ball(c,x,a-32,68,'#fff8')
-      pill(c,x-57,a-121,114,32,15,'#086fa7')
-      text(c,'换乘 · '+Slopes.vehicles[key].short,x,a-105,17,'white',null)
-      paint(c,key,x,a-7,o.w,o.h,.5,1)
-      for(let i=0;i<3;i++)sparkle(c,x+62*Math.sin(t*2+i*2.1),a-34+42*Math.cos(t*2+i*2.1),10,'#fff')
-      c.restore()
-      return
-    }
     if(key==='ramp')return drawRamp(c,o,v)
     if(key==='rail')return drawRail(c,o,v,s)
     c.save()
@@ -339,43 +387,9 @@ const Snow=(()=>{
       paint(c,key,x,y+dy,size*factor,o.h)
       if(!coin||Math.sin(t*4+o.x*.009)>.51)sparkle(c,x-size*.28,y-size*.27,7+Math.sin(t*6)*4,'white')
     }else{
-      const flying=key==='bat'||key==='jelly'
       spread(c,x,base+2,o.w*.54,6,'#153d8f5e',theta)
-      if(key==='fox'&&o.x-v.world-v.playerX<438){
-        for(let j=0;j<4;j++)line(c,x+24,base-17*j-5,x+65+19*Math.sin(t*17+j),base-17*j-7,3,'#ffe65c')
-      }
-      if(key==='monkey'&&o.thrown){
-        c.beginPath();c.rect(x-65,base-200,130,205);c.clip()
-      }
-      if(key==='snowball'){
-        c.translate(x,y-25);c.rotate(-t*8.1)
-        paint(c,key,0,0,o.w,o.h)
-        c.restore()
-        return
-      }
-      if(key==='bunny'&&y<base-8){
-        for(let i=0;i<3;i++)line(c,x-10+i*10,y+4,x-10+i*10,y+21,3,'#e5ff92')
-      }
-      if(key==='mole'){
-        c.beginPath();c.moveTo(x-91,base-230);c.lineTo(x+91,base-230)
-        c.lineTo(x+91,base+8+91*Math.tan(theta));c.lineTo(x-91,base+8-91*Math.tan(theta))
-        c.closePath();c.clip()
-        if(o.x-s.x>225){
-          for(let i=-1;i<2;i++)ball(c,x+16*i,base+3+Math.sin(t*19+i)*2,16-i*3,'#b2ddf1')
-          pill(c,x-14,base-65+Math.sin(t*14)*4,28,38,12,'#e83827')
-          text(c,'!',x,base-45+Math.sin(t*14)*4,24,'#fff',null)
-        }
-      }
-      c.translate(x,y)
-      if(!flying)c.rotate(theta*.75)
-      if(key==='bat')c.rotate(Math.sin(t*8)*.136)
-      if(key==='jelly')c.rotate(Math.sin(t*4)*.17)
-      if(key==='yeti'){
-        ball(c,0,-51,54,'#85ffc759')
-        pill(c,-34,-124,68,26,13,'#06776e')
-        text(c,'搭乘',0,-111,16,'#fff',null)
-      }
-      paint(c,key,0,flying?0:6,o.w,o.h,.5,flying?.5:1)
+      c.translate(x,y);c.rotate(theta*.75)
+      paint(c,key,0,6,o.w,o.h,.5,1)
     }
     c.restore()
   }
@@ -413,85 +427,64 @@ const Snow=(()=>{
       c.restore()
     }
   }
-  function vehicle(c,s){
-    const id=s.cat,t=s.time,k=s.machine
-    if(k==='glider'){
-      c.save()
-      c.translate(-26,-53)
-      c.rotate(Math.sin(t*3)*.042)
-      paint(c,k,0,0,218,91,.5,1)
-      c.restore()
-      line(c,-53,-99,-33,-9,2,'#073172')
-      line(c,54,-103,37,-10,2,'#073172')
-      paint(c,(s.duck?'low':'ride')+id,-2,-3,s.duck?131:108,undefined,.5,1)
-      paint(c,'plain',0,0,132,17,.5,.5)
-    }else{
-      const sled=k==='sled'
-      const hard=sled&&s.duck
-      if(hard){
-        spread(c,-89,-17,51,12,'#fc562d')
-        spread(c,-83,-17,43,7,'#ffed64')
-      }
-      const bounce=Math.sin(t*33)*1.6
-      paint(c,k,0,3,171,78,.5,1)
-      paint(c,(hard?'low':'ride')+id,sled?-43:-38,(sled?-46:-59)+bounce,hard?99:97,undefined,.5,1)
-      if(!sled){
-        for(let i=0;i<3;i++){
-          ball(c,-64+32*i, -16,7,'#312e3a')
-          line(c,-64+32*i,-16,-64+32*i+Math.cos(t*20)*6,-16+Math.sin(t*20)*6,3,'#ffcc47')
-        }
-        if(s.buried>.42){
-          for(let j=0;j<14;j++){
-            const a=hash(j)*TAU+t*9
-            ball(c,50+Math.cos(a)*42,-34+Math.sin(a)*35,2+hash(j)*4,'#fff')
-          }
-          paint(c,'plume',-62,5,122,68,1,1)
-        }
-      }
+  // Snow and rail sparks inherit the moving vehicle's speed at the point of contact.
+  function spray(c,s,onRail){
+    const m=s.motion
+    const power=clamp(s.v/440+.22*m.stance+.84*m.compression,.38,1.9)
+    const foot=m.form==='yeti'?32:m.form==='sled'||m.form==='drill'?66:52
+    c.save()
+    if(!onRail&&m.form!=='yeti'){
+      c.globalAlpha*=.76
+      const size=69+power*38+Math.sin(m.drive*.061)*5
+      paint(c,'plume',-foot+16,8,size,size*.37,1,1)
     }
+    for(let j=1;j<=21;j++){
+      const f=(s.time*(1.81+hash(j)*1.76)+hash(j*153))%1
+      const x=-foot-(62+hash(j*38)*69)*power*f
+      const y=3-Math.sin(f*2.82)*hash(j*41)*36*power
+      const r=1+(1-f)*hash(j*24)*5
+      if(onRail)line(c,x,y,x-r*3,y-r*1.2,r*.7,j%2?'#ff8d14':'#fff584')
+      else ball(c,x,y,r,j%4?'#ffffffef':'#bdeaffce')
+    }
+    c.restore()
   }
   function rider(c,v,s){
-    const theme=v.tones,x=v.playerX,y=v.Z(s.x,s.y),t=s.time
+    const m=s.motion,t=s.time,theta=v.slope(s.x)
+    const x=v.playerX,y=v.Z(s.x,s.y)+m.depth*142
     const flying=s.power>0&&!s.cat,slam=s.power>0&&s.cat
     const onRail=s.mode==='rail',grounded=onRail||s.mode==='ground',fallen=s.mode==='fallen'
-    const riding=s.ride>0&&!flying,ducking=!riding&&grounded&&s.duck
-    const low=ducking||fallen||s.landing>.115
-    const tilt=grounded||fallen?v.slope(s.x)+s.tilt-Math.atan(slope(s.x,s.stage)):s.tilt-Math.atan(v.bias)
+    const riding=m.form==='yeti',gliding=m.form==='glider'
+    const pitch=mix(theta,theta*(gliding?.12:.6)+m.pitch,m.air)+m.deck
     const snowY=v.Y(s.x)
-    spread(c,x,snowY+5,65-clamp(snowY-y,0,300)*.075,7,'#193f7d55',v.slope(s.x))
-    c.save()
-    c.translate(x,y+s.buried*142)
-    if(fallen){
-      c.rotate(tilt)
-      paint(c,'plume',-35,0,142,65,.5,.86)
-      paint(c,'low'+s.cat,3,0,137,undefined,.5,1)
+    if(m.depth<.95)spread(c,x,snowY+4,(riding?48:66)-clamp(snowY-y,0,300)*.09,7,'#193f7d55',theta)
+    c.save();c.translate(x,y);c.rotate(pitch)
+    if(grounded||fallen)spray(c,s,onRail)
+    if(fallen||m.fall>.02){
+      const age=t-m.slamAt
+      const jump=Math.sin(Math.PI*clamp(age/.39,0,1))
       c.save()
-      c.rotate(-.4)
-      c.translate(-50,-34)
+      c.translate(-m.fall*49,-5-m.fall*20-45*jump)
+      c.rotate(-m.fall*.37-jump*.45)
       board(c,s.cat,v.board)
       c.restore()
-      for(let i=0;i<3;i++){
+      c.save();c.translate(m.fall*15,-7*(1-m.fall)-jump*21)
+      c.rotate(-jump*.55)
+      Rider.cat(c,s,[1,0,1,0,0,0]);c.restore()
+      if(fallen)for(let i=0;i<3;i++){
         const a=t*7+TAU*i/3
-        paint(c,'star',20+Math.cos(a)*29,-66+Math.sin(a)*10,21)
+        paint(c,'star',49+Math.cos(a)*28,-68+Math.sin(a)*11,19)
       }
       c.restore()
       return
     }
-    const center=s.machine?57:riding?71:low?22:41
+    if(s.invuln>0)c.globalAlpha=.82+.17*Math.cos(s.invuln*20)
+    const center=riding?72:s.machine?63:41-13*m.stance
     c.translate(0,-center)
-    c.rotate(tilt)
+    c.rotate(m.roll-s.spin*TAU)
     c.translate(0,center)
-    if(s.invuln>0)c.globalAlpha=.68+.3*Math.cos(s.invuln*20)
-    if(grounded&&!onRail){
-      c.save()
-      c.globalAlpha=.9
-      const size=clamp(s.v*.26,77,125)+Math.sin(t*20)*6
-      paint(c,'plume',-37,8,size,size*.38,1,1)
-      c.restore()
-    }
     if(flying)wings(c,t)
     if(s.shield||slam){
-      const radius=riding?91:76
+      const radius=s.machine||riding?94:77
       const g=c.createRadialGradient(0,-center,radius*.54,0,-center,radius)
       g.addColorStop(0,'#85efff24')
       g.addColorStop(.85,slam?'#ffc5277e':'#00b1ff45')
@@ -501,29 +494,16 @@ const Snow=(()=>{
       c.beginPath();c.arc(0,-center,radius-5,3.75,4.48)
       c.strokeStyle='white';c.lineWidth=3.5;c.stroke()
     }
-    if(s.machine)vehicle(c,s)
-    else if(riding){
-      paint(c,'yeti',0,-5,104,97,.5,1)
-      paint(c,'low'+s.cat,0,-85,121,undefined,.5,1)
-    }else{
-      const air=!grounded&&(Math.abs(s.spin-Math.round(s.spin))<.17)&&s.airTime>.055
-      const key=(low?'low':air?'leap':'ride')+s.cat
-      c.save()
-      if(air)c.rotate(.121)
-      const size=low?139:air?131:124
-      paint(c,key,-4,air?-11:-5,size,undefined,.5,1)
-      c.restore()
-    }
-    if(!s.machine)board(c,s.cat,v.board)
+    Rider.group(c,s,ctx=>board(ctx,s.cat,v.board))
     if(s.power>0||riding){
       for(let j=0;j<4;j++)sparkle(c,65*Math.sin(t*5+j*3),-49+Math.cos(t*7+j)*56,7+Math.cos(t*10+j)*3,'#fff59c')
     }
-    if(s.shield)paint(c,'shield',-54,-center-47,29,32)
+    if(s.shield)paint(c,'shield',-56,-center-50,27,30)
     c.restore()
     if(s.mode==='air'&&s.spin>.1){
       const turn=s.spin%1
       const bad=turn>.26&&turn<.74
-      const cy=y-(riding?184:128)
+      const cy=y-(s.machine||riding?185:134)
       const label=Math.round(s.spin*360)+'°'
       pill(c,x-44,cy-13,88,26,12,bad?'#f8492b':'#075998e8')
       text(c,label,x,cy,17,'white',null)
@@ -565,13 +545,29 @@ const Snow=(()=>{
     }
     resize(){
       const {width:w,height:h}=this.canvas.getBoundingClientRect()
-      this.w=w;this.h=h
-      this.r=Math.min(2,devicePixelRatio||1,Math.sqrt(4000000/(Math.max(1,w*h))))
-      this.canvas.width=Math.round(w*this.r)
-      this.canvas.height=Math.round(h*this.r)
-      this.c.setTransform(this.r,0,0,this.r,0,0)
+      this.w=w;this.h=h;this.cache=new Map()
+      this.native=Math.min(2,devicePixelRatio||1,Math.sqrt(4000000/Math.max(1,w*h)))
+      this.floor=Math.min(this.native,Math.max(Math.min(devicePixelRatio||1,1)*.61,Math.sqrt(605000/Math.max(1,w*h))))
+      this.resolution(this.native)
+    }
+    resolution(scale){
+      this.r=scale
+      this.frames=0;this.frameTime=0
+      this.canvas.width=Math.round(this.w*scale)
+      this.canvas.height=Math.round(this.h*scale)
+      this.c.setTransform(scale,0,0,scale,0,0)
       this.c.imageSmoothingEnabled=true
       this.c.imageSmoothingQuality='high'
+    }
+    pace(dt){
+      // Repeated slow frames reduce only the number of scene pixels. The HUD,
+      // simulation rate and touch targets remain at native resolution.
+      if(dt<=0||this.r<=this.floor)return
+      this.frameTime+=Math.min(dt,.052)
+      if(++this.frames<20)return
+      const mean=this.frameTime/this.frames
+      this.frameTime=0;this.frames=0
+      if(mean>1/46)this.resolution(Math.max(this.floor,this.r*clamp(Math.sqrt(.016/mean),.74,.92)))
     }
     reset(index=0){
       this.board=index
@@ -585,8 +581,8 @@ const Snow=(()=>{
         this.labels.unshift({t:s.time,name})
         this.labels.length=Math.min(this.labels.length,3)
       }
-      const size={mount:20,eject:18,ring:21,gem:11,emerge:26,bounce:13,fall:32,land:14,jump:8,launch:20,coin:5,block:16,smash:21,recover:12,bolt:17,shield:16,ride:19,grind:11,spin:7,power:24,finish:80}[e.type]||0
-      const bright=['coin','bolt','gem','ring','mount','smash','power','finish','grind','spin'].includes(e.type)
+      const size={parry:19,surge:18,canopy:16,mount:20,eject:18,ring:21,gem:11,emerge:26,bounce:13,fall:32,land:14,jump:8,launch:20,coin:5,block:16,smash:21,recover:12,bolt:17,shield:16,ride:19,grind:11,spin:7,power:24,finish:80}[e.type]||0
+      const bright=['parry','canopy','coin','bolt','gem','ring','mount','smash','power','finish','grind','spin'].includes(e.type)
       if(e.type==='fall'||e.type==='smash')this.shake=this.reduce?0:e.type==='fall'?13:5
       for(let i=0;i<size;i++){
         const spark=bright||e.type==='block'
@@ -595,6 +591,7 @@ const Snow=(()=>{
       }
     }
     menu(time,stage){
+      if(this.r!==this.native)this.resolution(this.native)
       menu(this.c,this.w,this.h,this.reduce?0:time,Slopes.tracks[stage].theme)
     }
     effects(c,v,s){
@@ -628,7 +625,7 @@ const Snow=(()=>{
     track(c,v,s){
       this.trail=this.trail.filter(p=>s.x-p.x<485)
       if(!this.trail.length||s.x-this.trail[this.trail.length-1].x>5){
-        this.trail.push({x:s.x,y:s.y,track:s.mode==='ground'})
+        this.trail.push({x:s.x,y:s.y,depth:s.motion.depth,track:s.mode==='ground'})
       }
       const colors=palette(this.board,s.cat)
       const fast=s.power>0||s.ride>0||s.boost>0
@@ -652,33 +649,38 @@ const Snow=(()=>{
       c.globalAlpha=1
     }
     race(s,dt=0){
+      if(s.time>.18)this.pace(dt)
       const c=this.c
       const nextZoom=this.reduce?1:1-clamp((s.v-375)/2400,0,.10)
       this.zoom=mix(this.zoom,nextZoom,1-Math.exp(-dt*6))
       const k=Math.min(this.w/646,this.h/630)*this.zoom
       const W=this.w/k,H=this.h/k
-      const playerX=clamp(W*.272,159,Math.min(471,W*.3))
+      const playerX=clamp(W*.272,159,Math.min(471,W*.3))+(this.reduce?0:s.motion.push*clamp(W/1080,.58,1))
       const world=s.x-playerX
-      const bias=.147+.034*Math.min(2,s.stage)
+      const bias=.125+.034*Math.min(2,s.stage)
       const g=ground(s.x,s.stage)
       const look=ground(s.x+444,s.stage)-g-444*bias
       const dy=clamp(-look*.35,-68,58)+clamp(g-s.y,0,335)*.419
-      const cameraY=H*(W/H<.95?.56:.586)+dy
+      const cameraY=H*(W/H<.95?.56:.586)+dy-s.motion.depth*57+s.motion.wing*33
       const Z=(x,y)=>cameraY+y-g-(x-s.x)*bias
       const Y=x=>Z(x,ground(x,s.stage))
       const {theme,fade}=environment(s)
       const v={theme,fade,world,dy,playerX,W,H,Z,Y,bias,slope:x=>Math.atan(slope(x,s.stage)-bias),
-        tones:colorSets[theme],board:this.board,trail:this.trail}
+        tones:colorSets[theme],board:this.board,trail:this.trail,cache:this.cache,pixel:k*this.r}
       c.save();c.scale(k,k)
       background(c,v,s)
       this.shake=Math.max(0,this.shake-dt*59)
       if(this.shake>0)c.translate(this.shake*Math.sin(s.time*126),this.shake*.6*Math.cos(s.time*108))
       props(c,v,s)
       piste(c,v,s)
+      const actors=[]
       for(const o of s.items){
-        if((o.used&&o.kind!=='ramp')||o.x<world-o.w-80||o.x>world+W+190)continue
-        drawItem(c,o,v,s)
+        if(o.used&&o.kind!=='ramp'&&!Encounters.visible(o,s))continue
+        if(o.x<world-o.w-(o.outcome==='parry'?650:90)||o.x>world+W+190)continue
+        if(Encounters.has(o.kind))actors.push(o)
+        else drawItem(c,o,v,s)
       }
+      for(const o of actors)drawItem(c,o,v,s)
       this.track(c,v,s)
       avalanche(c,v,s)
       rider(c,v,s)
@@ -687,5 +689,5 @@ const Snow=(()=>{
       if(!this.reduce)snow(c,this.w,this.h,s.time,s.x*k*.88,theme===2)
     }
   }
-  return {View,boards,miniature,menu,environment}
+  return {View,boards,board,miniature,menu,environment}
 })()

@@ -3,7 +3,7 @@
   const $=id=>document.getElementById(id)
   const all=selector=>document.querySelectorAll(selector)
   const {p}=Locker
-  const {tracks,cats,vehicles,machines,objects,M,STEP}=Slopes
+  const {tracks,cats,vehicles,machines,M,STEP}=Slopes
   const {sprite:art}=Art
   const audio=AlpineAudio
   const view=new Snow.View($('scene'))
@@ -14,6 +14,27 @@
   let state='boot',modal='',run=null,report=null,accum=0,previous=0,clock=0,focusBack,shopPage='machines',guidePage='moves'
   let lastStatuses='',lastHint='',lastPulse=-1,toastTimer,finishTimer
   const held={jump:new Set(),duck:new Set()}
+  const swipes=new Map()
+  // Fixed physics ticks do not always coincide with a display refresh. Sample
+  // only continuous motion between the last two ticks. Inputs, hits and scores
+  // are read from the current simulation immediately.
+  let from=null
+  const poseKeys=['x','y','v','spin','buried']
+  const jointKeys=['foot','stance','air','fall','depth','bank','wing','compression','pitch','deck','roll',
+    'drive','drill','stride','push','drift','accel','bump','carve']
+  function snapshot(s){
+    const a={motion:{},mode:s.mode,form:s.motion.form}
+    for(const k of poseKeys)a[k]=s[k]
+    for(const k of jointKeys)a.motion[k]=s.motion[k]
+    return a
+  }
+  function present(s,f){
+    if(!from||s.ended||from.mode!==s.mode||from.form!==s.motion.form||Math.abs(s.spin-from.spin)>.2)return s
+    const drawn={...s,motion:{...s.motion}}
+    for(const k of poseKeys)drawn[k]=Slopes.mix(from[k],s[k],f)
+    for(const k of jointKeys)drawn.motion[k]=Slopes.mix(from.motion[k],s.motion[k],f)
+    return drawn
+  }
   function toast(s,duration=1800){
     put('toast',s);hide('toast',false)
     clearTimeout(toastTimer)
@@ -44,6 +65,52 @@
     Locker.save();syncLobby()
     closeDialog()
   }
+  // Miniatures share the rider rig and monster frames with the race. Their
+  // clocks and state are isolated so opening the guide never advances a run.
+  let demos=[],demoClock=0,lastDemo=-1
+  function sample(name,wide=false){
+    return '<canvas data-demo="'+name+'" aria-hidden="true" width="'+(wide?360:176)+'" height="'+(wide?220:176)+'"></canvas>'
+  }
+  function prepareDemos(){
+    demos=Array.from(all('[data-demo]'),canvas=>{
+      const k=canvas.dataset.demo
+      const gear=machines.includes(k)||k==='plain'
+      const s=gear?Slopes.create(0,p.cat,1,k):null
+      if(s){s.items=[];s.finish=Infinity;s.machineTime=Infinity}
+      return {canvas,c:canvas.getContext('2d'),k,s}
+    })
+    demoClock=0
+    if(demos.length)drawDemos(0)
+  }
+  function drawDemos(time){
+    lastDemo=time
+    for(const {canvas,c,k,s} of demos){
+      const {width,height}=canvas
+      c.clearRect(0,0,width,height)
+      c.save()
+      c.translate(width/2,height/2)
+      if(!s){
+        c.scale(width/116,height/116)
+        Encounters.preview(c,k,time+2.82)
+      }else{
+        while(s.time+STEP<time){
+          const z=s.time%3.2
+          const low=z>1.05&&z<2.27
+          if(low!==s.duck)Slopes.duck(s,low)
+          if(k==='glider'&&s.jumpHeld!==(z<1))Slopes.jump(s,z<1)
+          Slopes.tick(s)
+          s.events.length=0
+        }
+        const glide=k==='glider',sled=k==='sled'
+        const scale=Math.min(width/(glide?294:sled?238:207),height/(glide?194:k==='plain'?116:160))
+        c.scale(scale,scale)
+        c.translate(glide?17:sled?18:8,glide?72:k==='plain'?42:61)
+        c.rotate(glide?s.motion.bank*.135:s.motion.carve*.6)
+        Rider.group(c,s,ctx=>Snow.board(ctx,p.cat,p.board))
+      }
+      c.restore()
+    }
+  }
   function showPanel(id,title,html,type='',dismiss=true){
     if(!modal)focusBack=document.activeElement
     hide('toast')
@@ -52,6 +119,7 @@
     $('panel').className=type
     $('panelTitle').textContent=title
     $('panelBody').innerHTML=html
+    prepareDemos()
     $('panelBody').scrollTop=0
     hide('close',!dismiss)
     hide('overlay',false)
@@ -62,6 +130,7 @@
   function closeDialog(focus=true){
     modal=''
     hide('overlay')
+    demos=[]
     $('panelBody').replaceChildren()
     $('home').inert=false;$('play').inert=false
     if(focus&&focusBack?.isConnected)focusBack.focus({preventScroll:true})
@@ -104,7 +173,7 @@
       content='<div class="garage">'+Object.entries(vehicles).map(([id,m])=>{
         const chosen=p.starter===id
         return '<button class="vehicle-card '+(chosen?'chosen':'')+'" data-machine="'+id+'" aria-pressed="'+chosen+'">'+
-          '<i class="vehicle-art">'+art(id)+'</i><span><b>'+m.name+'</b><small>'+m.detail+'</small></span>'+
+          '<i class="vehicle-art">'+sample(id,true)+'</i><span><b>'+m.name+'</b><small>'+m.detail+'</small></span>'+
           '<i class="pick-mini">'+(chosen?icon('tick'):'选择')+'</i></button>'
       }).join('')+'</div><p class="note">开局载具免费使用，沿途还能换乘。载具可替你挡一次撞击。</p>'
     }else{
@@ -139,32 +208,33 @@
     const nav=tabs('guide',guidePage,{moves:'滑雪技巧',mobs:'小怪图鉴',rides:'载具与道具'})
     const list={
       moves:[
-        ['up','起跳与后空翻','点屏幕或按空格起跳。长按翻转，转满一圈松开。角度变红时按压身收板，避免摔倒。'],
-        ['down','压身与磨轨','按住压身键或 ↓ 加速，躲过低飞的敌人。提前起跳落上蓝色滑轨，可以磨轨得分。'],
+        ['up','起跳与后空翻','点屏幕或按空格起跳，长按后空翻。向下滑或按 ↓ 收板快落。落地前再点可接跳。'],
+        ['down','压身与磨轨','按住压身键或 ↓ 加速，从低飞的小怪身下穿过。跳上蓝色滑轨能磨轨得分。'],
         ['bolt','猫咪绝招','收集金币和完成特技蓄能。满能量时点闪电或按 F。绝招会替换当前载具。'],
         ['white','白色长毛猫',cats[0].detail],
         ['silver','银虎斑',cats[1].detail],
         ['mountain','甩开雪崩','摔倒时连点跳跃键快速起身。雪崩追上就结束。按 P 或 Esc 暂停。']
       ],
       mobs:[
-        ['spike','荆刺球','全身是刺，沿着金币弧线飞越。'],
-        ['bat','莓果蝠','低空巡逻，按住压身滑过去。'],
-        ['mole','钻雪鼹','感叹号是出洞预警，靠近时起跳。'],
-        ['fox','疾风狐','会突然迎面冲刺，看准它加速后再跳。'],
-        ['monkey','雪球猴','扔出一颗滚动的雪球，跳过来球。'],
-        ['jelly','伞章鱼','会撑伞降到头顶，贴雪压身躲避。'],
-        ['bunny','弹簧兔','跳过它，或在下落时踩中它的头借力弹起。'],
-        ['yeti','雪团团','友好的雪怪，碰到就能搭乘并撞开障碍。']
+        ['spike','荆刺球','会竖起尖刺，蜷成一团滚来。等它开始滚动再跳过。'],
+        ['bat','莓果蝠','收拢翅膀，向下俯冲。按住压身贴雪滑过。'],
+        ['mole','钻雪鼹','头灯闪烁时准备起跳，避开它破雪伸出的爪子。'],
+        ['fox','疾风狐','看准它蹬冰加速，迎着冰痕跳过去。'],
+        ['monkey','雪球猴','弯腰团雪，抬手瞄准你。它会投出一颗雪球再躲起来。'],
+        ['snowball','飞来的雪球','跳过去，或在蓝键亮起时点按回击。提前一直按住无效。'],
+        ['jelly','伞章鱼','可以压身从伞下穿过，也可以跳起踩中伞面，借风加速。'],
+        ['bunny','弹簧兔','弹簧伸长时跳起来，落在兔子头顶就能再弹一次。']
       ],
       rides:[
         ...machines.map(id=>[id,vehicles[id].name,vehicles[id].detail]),
+        ['yeti','雪团团 · 伙伴','绿标表示可搭乘。追上奔跑的雪团团，骑着它撞开障碍。'],
         ['shield','冰晶护盾','抵挡一次撞击或失衡。'],
         ['bolt','闪电加速','短暂加速，并补充绝招能量。'],
         ['gem','冰下宝石','使用钻冰车潜雪拾取，每颗价值 3 枚爪印币。'],
         ['star','雪道奖星','每条雪道有三个目标，首次达成每个目标奖励 15 枚爪印币。']
       ]
     }
-    const body=list[guidePage].map(([img,t,d])=>'<div class="lesson"><i>'+(Art.frames[img]?art(img):icon(img))+'</i><span><b>'+t+'</b><small>'+d+'</small></span></div>').join('')
+    const body=list[guidePage].map(([img,t,d])=>'<div class="lesson"><i>'+(Encounters.has(img)?sample(img):Art.frames[img]?art(img):icon(img))+'</i><span><b>'+t+'</b><small>'+d+'</small></span></div>').join('')
     const link=location.protocol==='file:'?'':'<a class="offline" href="cat-ski.zip" download>'+icon('download')+'下载离线版</a>'
     showPanel('guide','滑雪指南',nav+'<div class="lessons">'+body+'</div>'+link,'wide')
   }
@@ -184,7 +254,7 @@
     clearTimeout(finishTimer);resetInput();closeDialog(false)
     document.activeElement?.blur()
     p.stage=stage;Locker.save()
-    state='race';accum=0;previous=performance.now()
+    state='race';accum=0;from=null;previous=performance.now()
     lastStatuses='';lastHint='';lastPulse=-1
     $('statuses').replaceChildren()
     report=null;run=Slopes.create(stage,p.cat,Date.now(),p.starter)
@@ -217,7 +287,7 @@
     if(state!=='pause')return
     closeDialog(false)
     document.activeElement?.blur()
-    previous=performance.now();accum=0
+    previous=performance.now();accum=0;from=null
     state='race';audio.play(true)
   }
   function finish(){
@@ -250,7 +320,7 @@
   function alertFor(s){
     if(s.mode==='fallen')return ''
     if(s.power>0)return cats[s.cat].skill+' · '+s.power.toFixed(1)+' 秒'
-    if(s.ride>0)return '雪怪搭档 · 直接冲过障碍'
+    if(s.ride>0)return '骑上雪团团 · 撞开障碍'
     if(s.machine){
       const v=vehicles[s.machine]
       return v.name+' · '+v.hint
@@ -269,12 +339,13 @@
       const k=next.kind
       if(machines.includes(k))return '前方'+vehicles[k].short+' · 贴地滑行换乘'
       if(s.mode==='air')return ''
-      if(k==='bat'||k==='jelly')return next.name+' · 按住压身'
+      if(k==='bat')return next.name+' · 按住压身'
+      if(k==='jelly')return '伞章鱼 · 压身或踩伞'
       if(k==='yeti')return '雪团团 · 靠近搭乘'
       if(k==='rail')return '跳上滑轨 · 避开枯木'
       if(k==='ramp')return '跳台 · 腾空时长按后空翻'
       if(k==='bunny')return '弹簧兔 · 跳起踩头'
-      if(k==='snowball'||k==='monkey')return '雪球来袭 · 起跳躲开'
+      if(k==='snowball'||k==='monkey')return canParry(s)?'现在点回击！':'雪球来袭 · 跳过或等蓝键亮起'
       if(k==='fox')return '疾风狐冲来了 · 起跳'
       if(left<s.v*.56&&s.stage===0)return '现在跳！'
       if(s.stage===0||k==='mole')return next.name+' · 准备跳跃'
@@ -282,6 +353,15 @@
     if(s.time<2.25)return '轻点跳跃 · 长按后空翻'
     if(s.charge>=100&&s.time<22)return '绝招已满 · 点闪电释放'
     return ''
+  }
+  function canParry(s){
+    return Slopes.canCounter(s)&&!!Slopes.incoming(s)
+  }
+  function setAction(key,value){
+    const b=$(key)
+    if(b.querySelector('b').textContent===value)return
+    b.querySelector('b').textContent=value
+    b.setAttribute('aria-label',value)
   }
   function hud(){
     const s=run,metres=Math.floor(s.x/M)
@@ -318,8 +398,10 @@
     hide('chain',s.combo<2);put('chain',s.combo+' 连击')
     hide('tumble',s.mode!=='fallen')
     if(s.mode==='fallen')$('tumble').lastElementChild.style.setProperty('--recover',Math.round((1-s.fallTime/1.55)*100)+'%')
-    $('jump').querySelector('b').textContent=s.mode==='fallen'?'起身':s.machine==='glider'?'升高':s.mode==='air'?'翻转':'跳跃'
-    $('duck').querySelector('b').textContent=s.machine==='drill'?'潜雪':s.machine==='glider'?'俯冲':s.machine==='sled'?'冲撞':s.mode==='air'?'收板':'压身'
+    const parry=canParry(s)
+    $('duck').classList.toggle('can-parry',parry)
+    setAction('jump',s.mode==='fallen'?'起身':s.machine==='glider'?'升高':s.mode==='air'?'翻转':'跳跃')
+    setAction('duck',s.machine==='drill'?'潜雪':s.machine==='glider'?'俯冲':s.machine==='sled'?'冲撞':s.mode==='air'?'收板':parry?'回击':'压身')
   }
 
   function press(key,id,on){
@@ -336,6 +418,7 @@
     $(key).classList.toggle('pressed',set.size>0)
   }
   function resetInput(){
+    swipes.clear()
     for(const k of ['jump','duck']){
       held[k].clear()
       $(k).classList.remove('pressed')
@@ -407,11 +490,24 @@
       e.preventDefault()
       audio.touch()
       const key=button?.id==='duck'?'duck':'jump'
+      if(!button)swipes.set(e.pointerId,{y:e.clientY,key})
       try{$('play').setPointerCapture(e.pointerId)}catch{}
       press(key,e.pointerId,true)
     })
+    $('play').addEventListener('pointermove',e=>{
+      const swipe=swipes.get(e.pointerId)
+      if(!swipe||state!=='race')return
+      const dy=e.clientY-swipe.y
+      const threshold=Math.min(48,Math.max(28,innerHeight*.058))
+      const next=dy>=threshold?'duck':dy<=-threshold?'jump':null
+      if(!next||next===swipe.key)return
+      press(swipe.key,e.pointerId,false)
+      press(next,e.pointerId,true)
+      swipe.key=next;swipe.y=e.clientY
+    })
     for(const type of ['pointerup','pointercancel','lostpointercapture']){
       $('play').addEventListener(type,e=>{
+        swipes.delete(e.pointerId)
         for(const key of ['jump','duck'])press(key,e.pointerId,false)
       })
     }
@@ -478,17 +574,22 @@
   function frame(now){
     const dt=Math.min(.11,Math.max(0,(now-previous)/1000))
     previous=now
+    if(demos.length&&!view.reduce){
+      demoClock+=dt
+      if(demoClock-lastDemo>=1/30)drawDemos(demoClock)
+    }
     if(state==='home'){
       clock+=dt
       if(now-lastRender>=32){view.menu(clock,p.stage);lastRender=now}
     }else if(state==='race'){
       accum+=dt
       while(accum>=STEP&&!run.ended){
+        if(accum<2*STEP)from=snapshot(run)
         Slopes.tick(run)
         accum-=STEP
       }
       processEvents()
-      view.race(run,dt)
+      view.race(present(run,accum/STEP),dt)
       hud()
       audio.update(run,Snow.environment(run).theme)
       if(run.ended)finish()
