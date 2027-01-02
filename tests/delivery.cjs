@@ -11,7 +11,7 @@ const edge='https://cdn.jsdelivr.net/gh/alobe/cat-jump@'+revision+'/'
 const mime={'.js':'application/javascript','.css':'text/css','.webp':'image/webp'}
 function build(game,mode){
   const result=spawnSync('python3',['-B','-c',
-    'import sys; sys.path.insert(0,"scripts"); from build import render; sys.stdout.buffer.write(render(sys.argv[1],sys.argv[2] or None))',
+    'import sys; sys.path.insert(0,"scripts"); from build import render; sys.stdout.buffer.write(render(sys.argv[1],sys.argv[2] or None,cdn=bool(sys.argv[2])))',
     game,mode==='offline'?'':revision],{cwd:root,maxBuffer:12e6})
   if(result.status)throw Error(result.stderr.toString())
   return result.stdout
@@ -23,11 +23,13 @@ function gate(){
 }
 async function scenario(browser,game,mode,html){
   const ski=game==='cat-ski',prefix=ski?'ski/':''
+  const entry=base+prefix+(mode==='offline'?game+'.html':'cdn.html')
   const page=await browser.newPage({viewport:ski?{width:390,height:844}:{width:960,height:540},hasTouch:true})
   const requests=[],errors=[],held=gate()
   const fault=prefix+(ski?'art/avalanche.webp':'art/run.webp')
   let retry=false
   page.setDefaultTimeout(12000)
+  if(mode==='stalled')await page.clock.install()
   page.on('pageerror',e=>errors.push(e.message))
   await page.addInitScript(({ski,mode})=>{
     if(ski&&mode==='delayed')localStorage.setItem('alpine-paws:1',JSON.stringify({stage:2,cat:1,balance:123}))
@@ -43,7 +45,7 @@ async function scenario(browser,game,mode,html){
   },{ski,mode})
   await page.route('**/*',async route=>{
     const url=route.request().url()
-    if(url===base+prefix)return route.fulfill({body:html,contentType:'text/html; charset=utf-8'})
+    if(url.split('?')[0]===entry)return route.fulfill({body:html,contentType:'text/html; charset=utf-8'})
     const cdn=url.startsWith(edge)
     const file=url.slice((cdn?edge:base).length).split('?')[0]
     if(!cdn&&!url.startsWith(base)||!mime[path.extname(file)]||file.includes('..')){
@@ -54,6 +56,7 @@ async function scenario(browser,game,mode,html){
     if(mode==='offline'){errors.push('network used');return route.abort()}
     const headers={'Access-Control-Allow-Origin':'*'}
     const type=mime[path.extname(file)]
+    if(mode==='stalled'&&file===prefix+'style.css')await held.wait
     if(mode==='blocked'&&cdn)return route.abort('failed')
     if(mode==='delayed'&&cdn&&file===fault)await held.wait
     if(mode==='image'&&cdn&&file===fault)return route.fulfill({contentType:type,body:'bad image',headers})
@@ -76,7 +79,17 @@ async function scenario(browser,game,mode,html){
     return route.fulfill({path:path.join(root,file),contentType:type,headers})
   })
   try{
-    await page.goto(base+prefix,{waitUntil:'domcontentloaded'})
+    await page.goto(entry,{waitUntil:'domcontentloaded'})
+    if(mode==='stalled'){
+      // All lobby files except the stylesheet are ready. Pause both sources
+      // longer than the old 18s timeout, then resume without reloading.
+      await page.waitForFunction(count=>steps.length===count,ski?16:12)
+      await page.clock.fastForward(19500)
+      await page.waitForSelector('#load-alternative')
+      assert.equal(await page.getAttribute('#load-alternative','href'),'./')
+      assert.equal(await page.isVisible('#load-retry'),false)
+      held.release()
+    }
     if(mode==='retry'){
       await page.waitForSelector('#load-retry',{state:'visible'})
       retry=true
@@ -149,7 +162,7 @@ async function scenario(browser,game,mode,html){
 ;(async()=>{
   const browser=await chromium.launch({executablePath:process.env.CHROMIUM|| (fs.existsSync('/usr/bin/chromium')?'/usr/bin/chromium':undefined),args:['--no-sandbox']})
   try{
-    const modes=process.argv.length>2?process.argv.slice(2):['normal','blocked','partial','image','slow','race','delayed','retry','offline']
+    const modes=process.argv.length>2?process.argv.slice(2):['normal','blocked','partial','image','slow','race','stalled','delayed','retry','offline']
     for(const game of ['cat-jump','cat-ski']){
       const html=build(game)
       for(const mode of modes)await scenario(browser,game,mode,mode==='offline'?build(game,mode):html)

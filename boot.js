@@ -5,14 +5,23 @@ const GameAssets=(()=>{
   const $=id=>document.getElementById(id)
   const config=JSON.parse($('game-files').textContent)
   $('game-files').remove()
-  const {folder,scripts,home,play,version,integrity,embedded}=config
-  const panel=$('loading'),message=$('load-message')
+  const {folder,scripts,home,play,sizes}=config
+  const panel=$('loading'),message=$('load-message'),button=$('load-retry')
   const images={}
-  const total=1+scripts.length+home.length+play.length
-  const fromDisk=!embedded&&location.protocol==='file:'
-  const cdn=version&&integrity&&typeof Request!=='undefined'&&'integrity' in Request.prototype&&Promise.any&&
-    'https://cdn.jsdelivr.net/gh/alobe/cat-jump@'+version+'/'+folder
-  let done=0,failures=0,complete=false,failed=false,queued,enter,warm
+  const total=sizes?Object.values(sizes).reduce((a,b)=>a+b,0):1+scripts.length+home.length+play.length
+  let done=0,complete=false,failed=false,queued,enter,warm,slowTimer
+  const initialMessage=message.textContent
+  const notice=text=>{if(!failed)message.textContent=text}
+  // Built pages inline one transport. Source checkouts load local files directly.
+  const source=typeof createGameSource==='function'?createGameSource(config,{image,notice,advance}):null
+  const alternative=config.alternative?document.createElement('a'):null
+  if(alternative){
+    alternative.id='load-alternative'
+    alternative.href=config.alternative
+    alternative.textContent=sizes?'切换到备用版':'切换到单页版'
+    alternative.hidden=true
+    button.after(alternative)
+  }
 
   // Prioritise the saved course's scenery. The other sky can load in the lobby.
   if(config.scenes){
@@ -26,26 +35,51 @@ const GameAssets=(()=>{
     }
   }
 
-  function advance(){
+  // A slow main document is allowed to finish. Offer a second route only
+  // after a long pause, and remove the notice as soon as data arrives.
+  function watch(){
+    if(!alternative)return
+    clearTimeout(slowTimer)
+    if(!alternative.hidden){
+      alternative.hidden=true
+      message.textContent=panel.classList.contains('quiet')?'正在准备游戏…':initialMessage
+    }
+    slowTimer=setTimeout(()=>{
+      if(failed||complete)return
+      message.textContent='网络较慢，正在继续加载…'
+      alternative.hidden=false
+    },12000)
+  }
+  function advance(path,partial=0){
     if(failed)return
-    const pct=Math.floor(++done/total*100)
+    // Count early base64 fragments as they arrive. The remaining bytes
+    // for this file count only once its final fragment has been decoded.
+    if(partial)sizes[path]-=partial
+    done+=partial||(sizes?sizes[path]:1)
+    const pct=Math.floor(done/total*100)
     $('load-track').setAttribute('aria-valuenow',pct)
     $('load-fill').style.width=pct+'%'
     $('load-percent').textContent=pct+'%'
-  }
-  function origin(){
-    if(++failures===1&&!failed)message.textContent='正在从原站加载…'
+    watch()
   }
   function fail(error){
     failed=true
+    clearTimeout(slowTimer)
     console.error('游戏资源加载失败',error)
     panel.classList.remove('quiet')
     panel.hidden=false
     $('home').inert=true
-    message.textContent='加载未完成，请检查网络'
-    const button=$('load-retry')
+    message.textContent=error.message==='图片解码失败'?'图片读取失败，请重试':
+      error.truncated?'页面接收中断，请重试':
+      done===total?'游戏启动失败，请重试':'加载未完成，请重试'
     button.hidden=false
-    button.onclick=()=>location.reload()
+    if(alternative)alternative.hidden=false
+    button.onclick=()=>{
+      if(!alternative)return location.reload()
+      const url=new URL(location.href)
+      url.searchParams.set('retry',Date.now().toString(36))
+      location.replace(url.href)
+    }
     button.focus({preventScroll:true})
   }
 
@@ -69,61 +103,18 @@ const GameAssets=(()=>{
     }
   }
 
-  // A slow transfer can still win after the origin request has started.
-  // Only a complete, verified response is used. Executable code never runs
-  // inside a retry, and each losing transfer is cancelled.
-  async function resource(path,isImage=false,priority='high'){
-    if(embedded){
-      const data=embedded[path]
-      delete embedded[path]
-      return isImage?image(data):data
-    }
-    if(fromDisk)return image(path)
-    const url=path+(version?'?v='+version:'')
-    const useCDN=cdn&&failures<2
-    const controller=new AbortController()
-    const timeout=setTimeout(()=>controller.abort(),18000)
-    const fetchOne=async src=>{
-      const options={signal:controller.signal,credentials:'omit',priority}
-      if(integrity)options.integrity=integrity[path]
-      const response=await fetch(src,options)
-      if(!response.ok)throw new Error(path+' HTTP '+response.status)
-      if(isImage)return image(await response.blob(),controller.signal)
-      return response.text()
-    }
-    let delay
-    try{
-      if(!useCDN)return await fetchOne(url)
-      const primary=fetchOne(cdn+path)
-      const fallback=new Promise((ok,bad)=>{
-        let started=false
-        function retry(){
-          if(started)return
-          if(controller.signal.aborted)return bad(new Error(path+' 请求超时'))
-          started=true
-          origin()
-          fetchOne(url).then(ok,bad)
-        }
-        delay=setTimeout(retry,3000)
-        primary.catch(retry)
-      })
-      return await Promise.any([primary,fallback])
-    }finally{
-      clearTimeout(timeout);clearTimeout(delay)
-      controller.abort()
-    }
-  }
   async function artwork(keys){
     await Promise.all(keys.map(async key=>{
-      images[key]=await resource('art/'+key+'.webp',true,keys===home?'high':'auto')
-      advance()
+      const path='art/'+key+'.webp'
+      images[key]=source?await source.resource(path,true,keys===home?'high':'auto'):await image(path)
+      advance(path)
     }))
   }
   function direct(path,css){
     // A source checkout can also be opened via file: without a web server.
     return new Promise((ok,bad)=>{
       const el=document.createElement(css?'link':'script')
-      el.onload=()=>{advance();ok()}
+      el.onload=()=>{advance(path);ok()}
       el.onerror=()=>bad(new Error(path))
       if(css){el.rel='stylesheet';el.href=path}
       else el.src=path
@@ -132,14 +123,15 @@ const GameAssets=(()=>{
   }
   async function start(){
     illustrate()
+    watch()
     const lobby=artwork(home)
-    if(fromDisk){
+    if(!source){
       await Promise.all([lobby,direct('style.css',true)])
       for(const path of scripts)await direct(path,false)
     }else{
       const downloads=['style.css',...scripts].map(async path=>{
-        const content=await resource(path)
-        advance()
+        const content=await source.resource(path)
+        advance(path)
         return content
       })
       const [code]=await Promise.all([Promise.all(downloads),lobby])
@@ -157,6 +149,7 @@ const GameAssets=(()=>{
     panel.classList.add('quiet')
     await artwork(play)
     if(warm)await warm()
+    clearTimeout(slowTimer)
     complete=true
     panel.hidden=true
     if(queued){
@@ -215,5 +208,5 @@ const GameAssets=(()=>{
   }
   const ready=Promise.resolve().then(start)
   ready.catch(fail)
-  return {images,ready,register,wait,offline:!!embedded,profile:config.profile}
+  return {images,ready,register,wait,offline:!!config.offline,receive:source?.receive,profile:config.profile}
 })()

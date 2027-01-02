@@ -54,3 +54,10 @@
 #loading.quiet #load-fill{border-radius:0;box-shadow:none;background:#ffdb40}
 @media(max-height:370px){#loading .load-card{width:205px}#loading .load-title{font-size:30px;margin-bottom:.38em}}
 @media(prefers-reduced-motion:reduce){#loading *{animation:none!important;transition:none!important}}
+#load-alternative{
+  margin-top:.5em;padding:.83em .9em;display:inline-block;color:#073864;
+  font-size:15px;text-decoration:underline;text-underline-offset:3px;
+}
+@media(max-height:400px){
+  #loading .load-card:has(#load-alternative:not([hidden])) .load-illustration{display:none}
+}

@@ -87,18 +87,19 @@ python3 -m http.server 8000
 
 ## 加载与发布
 
-两款游戏都是静态网页，共用 `boot.js` 和 `boot.css`。GitHub Pages 从 `gh-pages` 根目录提供游戏入口和离线包。发布时会把加载界面和回源逻辑嵌进入口页，JS、CSS 和 WebP 图片优先从 jsDelivr 下载。源码在本地运行时直接读取本地资源。
+GitHub Pages 的两个游戏入口各自只需一次网页请求。脚本、样式和原始 WebP 图片都在 HTML 里。浏览器先显示加载画面，收到大厅素材后即可选猫。动作图片随后到达，提前点开始会在素材就绪后自动开局。
 
-- 进度条按成功加载的文件数计数。大厅素材先加载，动作图片在后台准备。提前点开始会在素材就绪后自动开局。
-- 发布页固定使用本次源码提交的完整 SHA，浏览器会按资源清单校验文件。遇到错误立即从本站重试。等待 3 秒仍未完成时，本站也会发出请求，采用先通过校验的结果。两次回源后，本次打开页面的后续请求直接走本站。
-- 两个离线包各含一份独立 HTML，游戏资源全部内嵌。可以运行 `python3 scripts/build.py --html-dir /tmp/cat-games` 同时导出两份 HTML。
+- 进度条按内嵌资源的大小估算。大图分段写入同一份 HTML，收到一段就更新进度。连续 12 秒没有进展时，页面会提供切换入口，当前下载仍可继续。若浏览器只收到部分页面并结束解析，点「重新加载」可重新请求完整页面。
+- 如果直连 GitHub Pages 下载大文件很慢，可以试试 [滑雪备用版](https://alobe.github.io/cat-jump/ski/cdn.html) 或 [跳跃备用版](https://alobe.github.io/cat-jump/cdn.html)。备用版按文件数显示进度，优先从 jsDelivr 获取固定到源码提交的资源，按 SHA-384 校验。请求出错或等待 3 秒时会同时尝试本站，采用最先通过校验的结果。两次回源后，后续请求直接走本站。同一浏览器中的主入口和备用入口共用存档。
+- 单次请求的代价是任一素材更新后都需要重新下载整份 HTML。两个离线包各含一份独立 HTML。运行 `python3 scripts/build.py --html-dir /tmp/cat-games` 可同时导出两份离线页面。
 
 ### 验证与打包
 
-在仓库根目录运行以下命令。打包仅依赖 Python 3 标准库。浏览器测试需要 Node.js、Playwright 和 Chromium，使用模拟请求覆盖 CDN、回源和离线场景。
+在仓库根目录运行以下命令。打包仅依赖 Python 3 标准库。浏览器测试需要 Node.js、Playwright 和 Chromium。`stream.cjs` 使用本地服务器测试分段接收、存档、提前开局和中断重试，设置 `WEBKIT=1` 可改用已安装的 Playwright WebKit。`delivery.cjs` 模拟 CDN、回源和离线场景。
 
 ```sh
 node --test tests/ski.test.cjs
+node tests/stream.cjs
 node tests/delivery.cjs
 python3 scripts/build.py
 ```
@@ -112,6 +113,6 @@ python3 scripts/publish.py --dry-run
 python3 scripts/publish.py
 ```
 
-发布脚本自动更新两个游戏的资源版本、校验清单和离线包。维护源码请修改 `main` 分支。线上入口的 `game-files` 清单由发布脚本生成，直接用源码覆盖 `gh-pages` 会失去 CDN 配置。
+维护源码请修改 `main` 分支。本地源码直接读取相邻文件。发布脚本在 `gh-pages` 分支生成两个游戏各自的单文件入口 `index.html`、备用入口 `cdn.html` 和离线包。直接用源码覆盖 `gh-pages` 会丢失生成的入口。
 
 纪录和解锁进度保存在当前浏览器的本地存储中。不同域名和设备的数据相互独立。

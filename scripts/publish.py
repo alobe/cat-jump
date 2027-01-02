@@ -16,6 +16,7 @@ def git(*args, data=None, env=None):
 def outputs(source):
     for name, folder in GAMES.items():
         yield folder + "index.html", render(name, source)
+        yield folder + "cdn.html", render(name, source, cdn=True)
         yield folder + name + ".zip", archive(name, render(name))
 
 
@@ -33,8 +34,9 @@ def publish(dry_run):
     if git("merge-base", previous, source) != previous:
         base = git("rev-parse", previous + "^1")
         git("merge-base", "--is-ancestor", base, source)
-        changes = git("diff", "--name-only", base, previous).splitlines()
-        if not git("log", "-1", "--format=%s", previous).startswith("Publish games from ") or set(changes) - files.keys():
+        changes = git("diff", "--name-only", base, previous, "--", ".", ":(exclude)mac-share").splitlines()
+        generated = git("log", "-1", "--format=%s", previous).startswith("Publish games from ")
+        if not generated or set(changes) - files.keys() or git("ls-tree", previous, "--", "mac-share"):
             raise SystemExit("Unexpected gh-pages changes. Review them before publishing.")
 
     # Use a temporary index so the local checkout stays usable for development.
@@ -42,6 +44,8 @@ def publish(dry_run):
     with tempfile.TemporaryDirectory() as tmp:
         env = dict(os.environ, GIT_INDEX_FILE=str(Path(tmp) / "index"))
         git("read-tree", source, env=env)
+        # The Mac controller needs its local server and isn't a Pages entry point.
+        git("rm", "-rq", "--cached", "--ignore-unmatch", "--", "mac-share", env=env)
         for path, contents in files.items():
             oid = git("hash-object", "-w", "--stdin", data=contents)
             git("update-index", "--add", "--cacheinfo", "100644", oid, path, env=env)
