@@ -11,6 +11,7 @@ const GameAssets=(()=>{
   const total=sizes?Object.values(sizes).reduce((a,b)=>a+b,0):1+scripts.length+home.length+play.length
   let done=0,complete=false,failed=false,queued,enter,warm,slowTimer
   const initialMessage=message.textContent
+  const playMessage=folder?'正在准备雪道…':'正在准备屋顶赛道…'
   const notice=text=>{if(!failed)message.textContent=text}
   // Built pages inline one transport. Source checkouts load local files directly.
   const source=typeof createGameSource==='function'?createGameSource(config,{image,notice,advance}):null
@@ -35,19 +36,29 @@ const GameAssets=(()=>{
     }
   }
 
-  // A slow main document is allowed to finish. Offer a second route only
-  // after a long pause, and remove the notice as soon as data arrives.
+  button.onclick=()=>{
+    if(!alternative)return location.reload()
+    const url=new URL(location.href)
+    url.searchParams.set('retry',Date.now().toString(36))
+    location.replace(url.href)
+  }
+  // A broken HTTP connection can leave the document in "loading" forever,
+  // even after the lobby opens. Expose both recovery actions without aborting
+  // a slow download. Return to the lobby on progress unless start was tapped.
   function watch(){
     if(!alternative)return
     clearTimeout(slowTimer)
     if(!alternative.hidden){
-      alternative.hidden=true
-      message.textContent=panel.classList.contains('quiet')?'正在准备游戏…':initialMessage
+      button.hidden=alternative.hidden=true
+      const lobby=!$('home').hidden
+      panel.classList.toggle('quiet',lobby&&!queued)
+      message.textContent=lobby?playMessage:initialMessage
     }
     slowTimer=setTimeout(()=>{
       if(failed||complete)return
-      message.textContent='网络较慢，正在继续加载…'
-      alternative.hidden=false
+      panel.classList.remove('quiet')
+      message.textContent='正在等待网络响应…'
+      button.hidden=alternative.hidden=false
     },12000)
   }
   function advance(path,partial=0){
@@ -74,12 +85,6 @@ const GameAssets=(()=>{
       done===total?'游戏启动失败，请重试':'加载未完成，请重试'
     button.hidden=false
     if(alternative)alternative.hidden=false
-    button.onclick=()=>{
-      if(!alternative)return location.reload()
-      const url=new URL(location.href)
-      url.searchParams.set('retry',Date.now().toString(36))
-      location.replace(url.href)
-    }
     button.focus({preventScroll:true})
   }
 
@@ -145,7 +150,7 @@ const GameAssets=(()=>{
       }
     }
     enter()
-    message.textContent=folder?'正在准备雪道…':'正在准备屋顶赛道…'
+    message.textContent=playMessage
     panel.classList.add('quiet')
     await artwork(play)
     if(warm)await warm()

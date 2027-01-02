@@ -18,7 +18,8 @@ async function exercise(browser,game){
   const first=html.indexOf('<script>GameAssets.receive("art/')
   const fragment=html.indexOf('<script>GameAssets.receive("art/',first+1)
   const play=html.indexOf('<script>GameAssets.receive("art/'+(ski?'rider':'run')+'.webp"')
-  assert.ok(first>0&&fragment>first&&play>fragment)
+  const next=html.indexOf('<script>GameAssets.receive("art/',play+1)
+  assert.ok(first>0&&fragment>first&&play>fragment&&next>play)
   let pending
   const server=http.createServer((req,res)=>{
     const url=new URL(req.url,'http://localhost')
@@ -36,6 +37,7 @@ async function exercise(browser,game){
   const page=await browser.newPage({...devices['iPhone 14'],deviceScaleFactor:1,locale:'zh-CN'})
   const requests=[],errors=[]
   page.setDefaultTimeout(10000)
+  await page.clock.install()
   page.on('pageerror',e=>errors.push(e.message.slice(0,120)))
   page.on('request',req=>{if(req.url().startsWith('http'))requests.push(req.url())})
   await page.addInitScript(ski=>{
@@ -50,8 +52,11 @@ async function exercise(browser,game){
     const pause=Number(process.env.STREAM_PAUSE_MS)||0
     if(pause){
       await page.waitForTimeout(pause)
-      if(pause>=12500)assert.equal(await page.isVisible('#load-alternative'),true)
-      assert.equal(await page.isVisible('#load-retry'),false)
+      if(pause>=12500){
+        assert.equal(await page.isVisible('#load-alternative'),true)
+        assert.equal(await page.isVisible('#load-retry'),true)
+        assert.match(await page.textContent('#load-message'),/等待网络/)
+      }
     }
     const before=parseInt(await page.textContent('#load-percent'))
     pending.write(html.subarray(first,fragment))
@@ -65,10 +70,21 @@ async function exercise(browser,game){
     if(ski)assert.equal(await page.textContent('#where'),'极光冰川')
     assert.equal(await page.getAttribute('#load-alternative','hidden'),'')
     assert.ok(parseInt(await page.textContent('#load-percent'))<100)
+
+    // A dropped socket may never fire DOMContentLoaded. Recovery controls
+    // must be visible even while the lobby only shows a thin progress bar.
+    await page.clock.fastForward(19500)
+    await page.waitForSelector('#load-retry')
+    assert.equal(await page.isVisible('#load-alternative'),true)
+    pending.write(html.subarray(play,next))
+    await page.waitForSelector('#loading.quiet')
+    assert.equal(await page.isVisible('#load-retry'),false)
     await page.tap('#start')
     assert.equal(await page.isVisible('#play'),false)
     assert.equal(await page.isVisible('#loading'),true)
-    pending.end(html.subarray(play))
+    await page.clock.fastForward(19500)
+    await page.waitForSelector('#load-retry')
+    pending.end(html.subarray(next))
     await page.waitForSelector('#play')
     await page.tap('#jump')
     await page.tap('#pause')

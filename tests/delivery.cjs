@@ -87,7 +87,8 @@ async function scenario(browser,game,mode,html){
       await page.clock.fastForward(19500)
       await page.waitForSelector('#load-alternative')
       assert.equal(await page.getAttribute('#load-alternative','href'),'./')
-      assert.equal(await page.isVisible('#load-retry'),false)
+      assert.equal(await page.isVisible('#load-retry'),true)
+      assert.match(await page.textContent('#load-message'),/等待网络/)
       held.release()
     }
     if(mode==='retry'){
