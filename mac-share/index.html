@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#60caff">
+<title>猫咪游乐场 · 海港跑酷与雪山滑雪</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ccircle cx='20' cy='20' r='20' fill='%230770d7'/%3E%3Cg fill='%23ffdf51'%3E%3Ccircle cx='9' cy='17' r='3.6'/%3E%3Ccircle cx='16' cy='11' r='3.6'/%3E%3Ccircle cx='24' cy='11' r='3.6'/%3E%3Ccircle cx='31' cy='17' r='3.6'/%3E%3Cpath d='M11 29Q8 23 20 18Q32 23 29 29Q28 32 20 30Q12 32 11 29'/%3E%3C/g%3E%3C/svg%3E">
+<style>
+*{box-sizing:border-box}
+html{min-height:100%;background:#95ddff}
+body{margin:0;min-height:100vh;min-height:100svh;color:#113b68;display:grid;place-items:center;position:relative;isolation:isolate;
+ font:800 16px/1.42 "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;
+ background:radial-gradient(ellipse at 50% 27%,#d9fcff88,transparent 50%),linear-gradient(#40affd 0%,#7ad5ff 30%,#ccf7ff 70%,#fffbdb 100%);
+ -webkit-tap-highlight-color:transparent}
+.sky{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.sky svg{display:block;position:absolute;width:100%;bottom:0;left:0;height:100%}
+main{width:min(94vw,1070px,145vh);margin:auto;padding:clamp(20px,5.1vh,70px) 0 max(38px,6vh);text-align:center}
+h1{margin:0 auto;position:relative;display:inline-flex;align-items:center;justify-content:center;gap:.09em;
+ font-size:clamp(46px,min(6.8vw,10.2vh),86px);font-weight:1000;line-height:1.22;letter-spacing:.01em;color:white;
+ transform:rotate(-3deg) skewX(-7deg);-webkit-text-stroke:.135em #103f76;paint-order:stroke fill;
+ filter:drop-shadow(0 .063em 0 #0a396f) drop-shadow(0 .045em 0 white) drop-shadow(0 .08em .08em #0661af50)}
+h1 span{color:#ffde4a}
+h1 svg{width:1.02em;height:1.02em;transform:rotate(-9deg);margin-right:.02em}
+h1:before,h1:after{content:"";position:absolute;width:.38em;height:.49em;background:#fff796;clip-path:polygon(50% 0,63% 36%,100% 50%,63% 63%,50% 100%,37% 63%,0 50%,37% 36%);top:39%}
+h1:before{left:-.8em}h1:after{right:-.71em;top:0;width:.34em}
+nav{display:grid;grid-template-columns:1fr 1fr;gap:clamp(18px,3vw,45px);margin:clamp(32px,6.5vh,70px) auto 0;width:98%}
+a{position:relative;display:block;aspect-ratio:1.17;isolation:isolate;color:white;text-decoration:none;
+ border:clamp(5px,.55vw,8px) solid #fff;border-radius:clamp(22px,3.1vw,40px);background:#72d3fb;
+ box-shadow:0 2px 0 2px #1559a7,0 9px 0 2px #197dcb,0 13px 0 2px #155192,0 24px 33px #15559440;
+ transition:transform .18s ease;touch-action:manipulation;container-type:inline-size}
+a:focus-visible{outline:5px solid #0b366b;outline-offset:13px}
+@media(hover:hover){a:hover{transform:translateY(-6px)}a:hover .enter{filter:brightness(1.07)}}
+a:active{transform:translateY(5px)}
+.scene{overflow:hidden;position:absolute;inset:0;z-index:-1;border-radius:inherit}
+.scene:after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 1px 4px #003e8566;pointer-events:none}
+.jump .scene{background:#54bcf5 url(/bay.webp) 16% 50%/auto 100% no-repeat}
+.ski .scene{background:#4ea9fc url(/alps.webp) 50% 50%/auto 100% no-repeat}
+.logo,.cats,.ground,.snow,.shadow{display:block;position:absolute;user-select:none;pointer-events:none}
+.logo{width:73%;left:13.5%;top:2.2%;filter:drop-shadow(0 4px 3px #17416f33)}
+.cats{width:86%;left:7%;bottom:16%;filter:drop-shadow(0 .48cqw .28cqw #16385f3d)}
+.ground{height:24%;bottom:0;left:-2%;width:104%;background:#d97e36 url(/roof.webp) center bottom/auto 115% repeat-x}
+.shadow{width:91%;left:4.5%;bottom:17.5%;height:7%;background:radial-gradient(ellipse,#76330388 12%,transparent 64%)}
+.ski .shadow{background:radial-gradient(ellipse,#294eab80 10%,transparent 66%)}
+.snow{width:130%;height:35%;bottom:-10%;left:-15%;transform:rotate(2deg);border-radius:50% 55% 0 0;
+ background:radial-gradient(ellipse at 65% 0%,white 0 8%,transparent 65%),linear-gradient(165deg,#fefeff 4%,#d4f2ff 33%,#8fcbff)}
+.enter{position:absolute;bottom:-3%;left:50%;transform:translateX(-50%);display:flex;justify-content:center;align-items:center;
+ white-space:nowrap;width:55%;height:18%;border-radius:99px;border:.85cqw solid white;font-size:clamp(19px,2vw,30px);font-size:5.3cqw;
+ line-height:1;font-weight:1000;text-shadow:0 .09em .02em #b54106;
+ background:linear-gradient(#ffc63c 0%,#ff9e13 43%,#ff6416 92%);box-shadow:inset 0 .8cqw 0 #ffe66e,0 1.2cqw 0 #c4420a,0 1.6cqw 0 .39cqw #803410,0 2.4cqw 2cqw #1d456742}
+.ski .enter{background:linear-gradient(#52edff,#05bbfa 43%,#117aea 98%);box-shadow:inset 0 .8cqw 0 #8cf8ff,0 1.2cqw 0 #1363c7,0 1.6cqw 0 .39cqw #103f75,0 2.4cqw 2cqw #1d456742;text-shadow:0 .09em .02em #105db7}
+.enter svg{width:.87em;height:.87em;fill:currentColor;margin-right:.38em;filter:drop-shadow(0 .08em 0 #7136004d)}
+@media(max-aspect-ratio:9/10),(max-width:620px) and (orientation:portrait){
+ main{width:min(90vw,55vh,530px);width:min(90vw,55svh,530px);padding:30px 0 max(46px,env(safe-area-inset-bottom))}
+ h1{font-size:clamp(31px,min(10.3vw,6.15vh),67px)}
+ nav{width:99%;grid-template-columns:1fr;gap:clamp(29px,4.6vh,49px);margin-top:clamp(25px,4vh,43px)}
+ a{aspect-ratio:1.36;border-radius:27px;box-shadow:0 1px 0 2px #1559a7,0 6px 0 2px #197dcb,0 9px 0 2px #155192,0 18px 22px #15559436}
+ .logo{width:62%;left:19%;top:1.2%}.cats{width:78%;left:11%;bottom:16%}
+ .enter{font-size:5.1cqw;height:19%}
+}
+@media(max-height:610px) and (orientation:portrait){main{padding:17px 0 27px}nav{margin-top:21px;gap:27px}}
+@media(max-height:475px) and (orientation:landscape){
+ main{width:min(92vw,156vh);padding:12px 0 27px}h1{font-size:10.6vh}
+ nav{margin-top:5.3vh;gap:4.8vh}a{border-width:4px;border-radius:5vh;aspect-ratio:1.3}
+ .logo{width:65%;left:17.5%}.cats{width:80%;left:10%}
+}
+@media(prefers-reduced-motion:reduce){a{transition:none}}
+</style>
+</head>
+<body>
+<div class="sky" aria-hidden="true">
+<svg viewBox="0 0 1440 920" preserveAspectRatio="none">
+ <defs>
+ <path id="puff" d="M0 0q5-38 60-36c2-66 103-92 134-23q57-17 77 27 42-3 58 32Z"/>
+ <path id="shine" d="M0-17Q2-2 12 0Q2 2 0 17Q-2 2-12 0Q-2-2 0-17"/>
+ <path id="bird" d="M0 6Q12 1 23 16Q28 1 46 0" stroke="white" stroke-width="5" stroke-linejoin="round" stroke-linecap="round" fill="none"/>
+ </defs>
+ <g fill="white">
+  <g opacity=".63"><use href="#puff" transform="translate(-90 223) scale(1.18)"/><use href="#puff" x="1200" y="294"/><use href="#puff" transform="translate(920 243) scale(.45)"/></g>
+  <g opacity=".45"><use href="#puff" transform="translate(190 370) scale(.8)"/><use href="#puff" transform="translate(-110 539) scale(1.22)"/><use href="#puff" transform="translate(1000 480) scale(1.6)"/></g>
+  <use href="#shine" x="91" y="342"/><use href="#shine" x="191" y="90"/><use href="#shine" x="1178" y="168"/><use href="#shine" x="1378" y="555"/>
+  <use href="#bird" x="1126" y="110"/><use href="#bird" transform="translate(1194 90) scale(.66)"/>
+  <use href="#bird" transform="translate(264 247) scale(.72)"/>
+  <path opacity=".72" d="M0 650Q30 611 90 628Q130 532 253 614L1105 642Q1268 588 1327 690Q1360 625 1440 648V920H0Z"/>
+ </g>
+ <path fill="#59bdde" opacity=".37" d="M0 642Q137 664 231 800L1158 820Q1380 615 1440 688V920H0Z"/>
+ <path fill="#39a2d4" opacity=".33" d="M0 725Q79 698 202 805T680 870T1160 835T1440 742V920H0Z"/>
+ <path fill="#fff" opacity=".88" d="M0 820Q46 780 116 817Q190 767 294 858Q370 842 438 885Q532 846 628 898Q776 803 892 873Q1030 793 1130 836Q1239 773 1309 811Q1372 732 1440 792V920H0Z"/>
+</svg>
+</div>
+<main>
+<h1><svg aria-hidden="true" viewBox="0 0 80 76" fill="#ffe059" stroke="#103f76" stroke-width="5">
+<ellipse cx="16" cy="32" rx="8" ry="10" transform="rotate(-26 16 32)"/><ellipse cx="32" cy="16" rx="8" ry="11" transform="rotate(-10 32 16)"/>
+<ellipse cx="52" cy="16" rx="8" ry="11" transform="rotate(12 52 16)"/><ellipse cx="67" cy="32" rx="8" ry="10" transform="rotate(24 67 32)"/>
+<path d="M18 56Q19 50 26 44C35 30 47 28 57 45C72 55 64 71 52 67Q40 63 30 67Q13 70 18 56Z"/></svg><span>猫咪</span>游乐场</h1>
+<nav aria-label="选择游戏">
+ <a class="jump" href="/jump/" aria-label="开始猫咪跳跃">
+   <span class="scene"><span class="ground"></span><span class="shadow"></span><img class="cats" src="/cats.webp" alt=""></span>
+   <img class="logo" src="/jump.webp" alt="猫咪跳跃">
+   <span class="enter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4Q5 1 8 3L21 11Q23 12 21 14L8 22Q5 23 5 19Z"/></svg>开始跑酷</span>
+ </a>
+ <a class="ski" href="/ski/" aria-label="开始猫咪滑雪">
+   <span class="scene"><span class="snow"></span><span class="shadow"></span><img class="cats" src="/ski-cats.webp" alt=""></span>
+   <img class="logo" src="/ski.webp" alt="猫咪滑雪">
+   <span class="enter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4Q5 1 8 3L21 11Q23 12 21 14L8 22Q5 23 5 19Z"/></svg>开始滑雪</span>
+ </a>
+</nav>
+</main>
+</body>
+</html>

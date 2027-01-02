@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>猫咪游乐场 · 分享管理</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+:root{font:15px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;color:#163454;color-scheme:light;background:#ecf7ff}
+body{margin:0;display:grid;place-items:center;min-height:100vh;padding:24px 16px;
+ background:radial-gradient(ellipse at 10% 8%,#ccf3ff 0%,transparent 55%),radial-gradient(ellipse at 90% 90%,#dfedff,transparent 70%),#f2faff}
+main{width:min(742px,100%);min-width:0}
+header,header span,footer,nav,.row,.panel,.actions,.badge,button,a{display:flex;align-items:center}
+header,footer,.row{justify-content:space-between}
+header{margin:0 6px 16px}
+header span{gap:8px}
+.brand{font-size:19px;font-weight:850;color:#144577}
+.brand svg{width:34px;height:34px;transform:rotate(-12deg)}
+.lock{font-size:13px;color:#45729d}
+svg{width:17px;height:17px;flex:none;stroke-width:1.9;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;fill:none}
+article{background:white;border:1px solid #deebf8;box-shadow:0 17px 50px #235c9217,0 2px 6px #224a7908;border-radius:26px;overflow:hidden}
+.banner{position:relative;isolation:isolate;background:linear-gradient(95deg,#f5fcff 2%,#ebfafff5 34%,#eaf9ff40 73%,transparent),url('bay.webp') center 50%/cover;padding:23px 5% 25px}
+.banner img{position:absolute;bottom:5%;right:3%;width:33%;pointer-events:none;filter:drop-shadow(0 4px 2px #17406c50);z-index:-1}
+.badge{width:fit-content;gap:8px;color:#87520c;background:#fff4cd;font-size:12px;border-radius:20px;padding:5px 12px;font-weight:700}
+.badge:before{content:"";width:7px;height:7px;display:block;background:currentColor;border-radius:100%}
+[data-status=ready] .badge{background:#d0f7e6;color:#007958}
+[data-status=stopped] .badge{background:#e6ebf5;color:#456389}
+[data-status=error] .badge{background:#ffedea;color:#b4372b}
+h1{font-size:clamp(23px,4vw,31px);font-weight:800;letter-spacing:-.025em;margin:9px 0 3px;color:#123960}
+p{margin:0;color:#476482;font-size:14px}
+.banner p{max-width:62%;text-wrap:pretty}
+.panel{padding:30px 5%;gap:28px;align-items:stretch}
+.qr{flex:0 0 178px;position:relative;min-height:178px;align-self:center;aspect-ratio:1;background:white;border:1px solid #e0eaf6;border-radius:18px;display:grid;place-items:center;overflow:hidden}
+.qr canvas{width:96%;height:auto;image-rendering:pixelated}
+.ring{width:32px;height:32px;border-radius:50%;border:3px solid #d7eeff;border-top-color:#147cd5;animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.options{flex:1;min-width:0;align-self:center}
+nav{padding:4px;gap:2px;background:#f0f5fa;border-radius:13px}
+button,a,input{font:inherit}
+button,a{gap:7px;cursor:pointer;justify-content:center;border:0;text-decoration:none;font-size:14px;font-weight:660;padding:10px 16px;background:#f1f6fa;color:#2b5379;border-radius:11px;white-space:nowrap;transition:filter .16s}
+button:disabled{opacity:.52;cursor:default}
+button:not(:disabled):hover,a:hover{filter:brightness(.95)}
+:focus-visible{outline:3px solid #78bafd;outline-offset:3px}
+nav button{flex:1;padding:7px 3px;border-radius:10px;background:none;font-size:14px}
+nav button[aria-pressed=true]{color:#036bd0;background:white;box-shadow:0 1px 6px #2547751f}
+input{display:block;width:100%;margin:13px auto;padding:11px 13px;color:#183b62;background:white;border:1px solid #d2dfec;border-radius:11px;font-size:14px}
+.actions{gap:10px}
+.actions>*{flex:1}
+.primary{background:#0877e4;color:white}
+.primary.copied{background:#087b5d}
+footer{border-top:1px solid #e8eef6;padding:19px 5%;gap:20px}
+footer p{font-size:13px;color:#57718c}
+#stop{color:#b93828;background:#fff2ee;border:1px solid #ffdbd6;font-size:13px}
+#empty{padding:40px 5%;min-height:234px;text-align:center;display:grid;gap:14px;place-content:center;justify-items:center}
+#empty b{font-size:19px}
+#empty p{max-width:450px}
+.flash{color:#057258;text-align:center;min-height:25px;margin:9px 0 0;font-size:14px}
+[hidden]{display:none!important}
+@media(max-width:650px){
+ body{padding:14px 12px}header{margin-bottom:12px}h1{font-size:21px}.banner{padding:18px 5%}.banner img{bottom:16%}
+ .banner p{font-size:12px}.panel{flex-direction:column-reverse;align-items:center;gap:15px;padding:19px 5%}
+ .qr{width:164px;min-height:158px;flex:0 0 auto}.options{width:100%}
+ footer{padding:16px 5%;gap:12px}footer p{font-size:12px}button,a{padding:10px;font-size:13px}nav button{font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-status="waiting">
+<main>
+<header>
+ <span class="brand"><svg viewBox="0 0 36 36" aria-hidden="true" style="fill:currentColor;stroke:none"><circle cx="18" cy="18" r="18" fill="#087ce1"/><g fill="white"><ellipse cx="8" cy="15" rx="3" ry="3.6"/><ellipse cx="14.5" cy="10" rx="3" ry="4"/><ellipse cx="22" cy="10" rx="3" ry="4"/><ellipse cx="28" cy="15" rx="3" ry="3.6"/><path d="M10 24Q11 21 15 18Q18 14 22 18Q30 26 24 28Q18 26 12 28Q8 27 10 24"/></g></svg>猫咪游乐场</span>
+ <span class="lock"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>仅本机管理</span>
+</header>
+<article>
+ <div class="banner" aria-live="polite">
+  <span id="badge" class="badge">正在连接</span>
+  <h1 id="title">正在生成临时链接</h1>
+  <p id="detail">本机游戏已就绪，正在连接 Cloudflare。</p>
+  <img src="cats.webp" alt="">
+ </div>
+ <section class="panel" id="panel" hidden>
+  <div class="qr"><canvas id="code" aria-label="扫码打开所选游戏"></canvas></div>
+  <div class="options">
+   <nav aria-label="选择分享内容">
+    <button data-path="/" aria-pressed="true">游戏首页</button>
+    <button data-path="/jump/" aria-pressed="false">猫咪跳跃</button>
+    <button data-path="/ski/" aria-pressed="false">猫咪滑雪</button>
+   </nav>
+   <input id="url" readonly aria-label="分享链接" spellcheck="false">
+   <div class="actions">
+    <button class="primary" id="copy"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v10a1 1 0 0 0 1 1h1"/></svg><span id="copy-label">复制链接</span></button>
+    <a id="visit" rel="noreferrer noopener" target="_blank">打开游戏<svg viewBox="0 0 24 24"><path d="M14 4h6v6m0-6L10 14m0-9H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg></a>
+   </div>
+  </div>
+ </section>
+ <section id="empty">
+  <div id="ring" class="ring"></div>
+  <b id="state">正在准备二维码…</b>
+  <p id="hint">请保持终端窗口开启，连接成功后即可分享。</p>
+ </section>
+ <footer id="foot">
+  <p>保持 Mac 唤醒并联网。关闭本页不会停止分享。</p>
+  <button id="stop"><svg viewBox="0 0 24 24"><rect width="13" height="13" x="5.5" y="5.5" rx="3" fill="currentColor" stroke="none"/></svg>停止分享</button>
+ </footer>
+</article>
+<div id="flash" class="flash" role="status"></div>
+</main>
+<script src="qrcode.js"></script>
+<script src="control.js"></script>
+</body>
+</html>
