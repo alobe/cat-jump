@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#2f94d8">
+<meta name="description" content="和白色长毛猫、银虎斑一起飞跃海港屋顶，滑过无人机，召唤星鲸，收集金色小鱼。">
+<title>猫咪跳跃 · 海港跑酷</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Ccircle fill='%23ffb22f' cx='24' cy='24' r='23'/%3E%3Cg fill='%23fff'%3E%3Cellipse cx='24' cy='31' rx='12' ry='9'/%3E%3Ccircle cx='10' cy='20' r='4'/%3E%3Ccircle cx='19' cy='13' r='4'/%3E%3Ccircle cx='29' cy='13' r='4'/%3E%3Ccircle cx='38' cy='20' r='4'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<style>
+/* Critical styles, inlined in the deployed pages and standalone editions. */
+#loading[hidden],#loading [hidden]{display:none!important}
+#loading{
+  --night:#094279;--sea:#0377c7;--sun:#ffb11c;
+  position:fixed;inset:0;z-index:200;isolation:isolate;overflow:hidden;
+  display:grid;place-items:center;text-align:center;color:white;
+  font:900 16px/1.3 "PingFang SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;
+  background:radial-gradient(ellipse 67% 85% at 50% 46%,#73dcff8f,transparent),
+    linear-gradient(165deg,#086ed0 5%,#18a9ec 52%,#8fe6ff 85%,#fff4ca);
+}
+#app #loading{background:radial-gradient(ellipse 62% 75% at 50% 58%,#62dafa9e,transparent),
+  linear-gradient(160deg,#174bb3,#117de1 48%,#25c4f0 79%,#d3f9ff)}
+#loading .load-land{position:absolute;z-index:-1;left:0;bottom:0;width:100%;height:53%;color:white;overflow:visible}
+#loading .load-card{
+  width:clamp(230px,64vmin,410px);max-width:86vw;position:relative;
+  display:flex;flex-direction:column;align-items:center;transform:translateY(-2vh)
+}
+#loading .load-title{
+  font:1000 clamp(34px,8.8vmin,64px)/1.12 "PingFang SC","Microsoft YaHei","Noto Sans CJK SC",system-ui,sans-serif;
+  transform:skewX(-8deg) rotate(-3deg);letter-spacing:.075em;margin:0 -.075em .52em 0;
+  -webkit-text-stroke:.12em var(--night);paint-order:stroke fill;text-shadow:0 .095em 0 var(--night),0 .15em 0 #0a74be,0 .22em .22em #003e863d
+}
+#loading .load-illustration{width:73%;margin:0 auto -1.5%;position:relative;pointer-events:none}
+#loading .load-illustration svg{width:100%;height:auto;display:block;overflow:visible}
+#loading .load-kitten{transform-box:fill-box;transform-origin:50% 100%;animation:load-peek 2.6s ease-in-out infinite}
+#loading .load-tabby{animation-delay:-1.3s}
+#loading .load-stars{animation:load-twinkle 2s ease-in-out infinite}
+@keyframes load-peek{0%,100%{transform:translateY(3px) rotate(-2deg)}50%{transform:translateY(-4px) rotate(2deg)}}
+@keyframes load-twinkle{50%{opacity:.4}}
+#load-track{
+  width:100%;height:clamp(20px,3.6vmin,27px);box-sizing:border-box;
+  padding:3px;border:3px solid #fff;background:#0a4a88;border-radius:40px;overflow:hidden;
+  box-shadow:0 4px 0 #0f649b,0 8px 12px #00356e30,inset 0 2px 0 #052958
+}
+#load-fill{
+  width:0;height:100%;border-radius:40px;
+  background:repeating-linear-gradient(120deg,#fff3 0 9px,transparent 9px 18px),linear-gradient(#ffe962,var(--sun));
+  box-shadow:inset 0 2px #fff8,inset 0 -2px #f07717;transition:width .15s ease-out
+}
+#loading .load-caption{
+  display:flex;align-items:baseline;justify-content:space-between;gap:1em;
+  width:95%;margin-top:.86em;color:var(--night);font-size:clamp(14px,2.4vmin,18px);
+  text-shadow:0 1px #ffffff5e;font-variant-numeric:tabular-nums
+}
+#load-percent{font:bold italic 1.22em/1 system-ui,sans-serif}
+#load-retry{
+  margin-top:1.2em;border-radius:2em;padding:.68em 1.65em;color:#fff;cursor:pointer;
+  font:inherit;background:linear-gradient(#ff9b29,#ff5014);border:3px solid #fff;box-shadow:0 4px #b8461a
+}
+#loading.quiet{inset:0 0 auto;display:block;height:4px;background:none;pointer-events:none}
+#loading.quiet .load-land,#loading.quiet .load-card>:not(#load-track){display:none}
+#loading.quiet .load-card{width:100%;height:100%;max-width:none;transform:none}
+#loading.quiet #load-track{height:100%;border:0;padding:0;border-radius:0;box-shadow:none;background:#ffffff42}
+#loading.quiet #load-fill{border-radius:0;box-shadow:none;background:#ffdb40}
+@media(max-height:370px){#loading .load-card{width:205px}#loading .load-title{font-size:30px;margin-bottom:.38em}}
+@media(prefers-reduced-motion:reduce){#loading *{animation:none!important;transition:none!important}}
+#load-alternative{
+  margin-top:.5em;padding:.83em .9em;display:inline-block;color:#073864;
+  font-size:15px;text-decoration:underline;text-underline-offset:3px;
+}
+@media(max-height:400px){
+  #loading .load-card:has(#load-alternative:not([hidden])) .load-illustration{display:none}
+}
+
+</style>
+</head>
+<body>
+<svg class="defs" width="0" height="0" aria-hidden="true"><defs>
+<image id="sheet-icons" width="1254" height="1254"/>
+<image id="sheet-pals" width="2172" height="724"/>
+<symbol id="i-paw" viewBox="0 0 32 32"><g fill="currentColor" stroke="none"><ellipse cx="4.8" cy="13" rx="3.5" ry="4.8" transform="rotate(-25 4.8 13)"/><ellipse cx="12" cy="7" rx="3.6" ry="5.1" transform="rotate(-9 12 7)"/><ellipse cx="21" cy="7" rx="3.6" ry="5.1" transform="rotate(12 21 7)"/><ellipse cx="27.5" cy="13.8" rx="3.5" ry="4.8" transform="rotate(24 27 13)"/><path d="M7 21q4-7 9-7t10 8q4 9-6 7a14 14 0 0 0-8 0q-12 2-5-8"/></g></symbol>
+<symbol id="i-audio" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z" fill="currentColor"/><path d="M16 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
+<symbol id="i-muted" viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z" fill="currentColor"/><path d="m16 10 5 5m0-5-5 5"/></symbol>
+<symbol id="i-help" viewBox="0 0 24 24"><path stroke-width="3" d="M7 8c0-6.5 11-6.5 11 0 0 4.2-6 3.3-6 7M12 20v-.1"/></symbol>
+<symbol id="i-pause" viewBox="0 0 24 24"><path stroke-width="4.6" d="M7 5v14M17 5v14"/></symbol>
+<symbol id="i-full" viewBox="0 0 24 24"><path d="M3 9V4h6m6 0h6v5m0 6v5h-6m-6 0H3v-5"/></symbol>
+<symbol id="i-exit" viewBox="0 0 24 24"><path d="M9 4v5H3m18 0h-6V4m0 16v-5h6M3 15h6v5"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path stroke-width="3.4" d="m5 5 14 14m0-14L5 19"/></symbol>
+<symbol id="i-tick" viewBox="0 0 24 24"><path stroke-width="3.6" d="m4 12 5 5 11-11"/></symbol>
+<symbol id="i-endless" viewBox="0 0 24 24"><path d="M12 12C3-2-3 21 7 17c4-2 6-9 10-10 9-1 5 18-5 5Z"/></symbol>
+<symbol id="i-time" viewBox="0 0 24 24"><circle cx="12" cy="13.6" r="8.5"/><path d="M10 1.5h4m-2 0V4m6 3 2-2M12 9v5h3"/></symbol>
+<symbol id="i-switch" viewBox="0 0 24 24"><path d="M4 9a8.4 8.4 0 0 1 14-3l2 2V3m0 5h-5m5 7a8.4 8.4 0 0 1-14 3l-2-2v5m0-5h5"/></symbol>
+<symbol id="i-jump" viewBox="0 0 32 32"><path stroke-width="4.5" d="M5 15 16 5l11 10M5 26l11-10 11 10"/></symbol>
+<symbol id="i-slide" viewBox="0 0 32 32"><path stroke-width="4.5" d="m5 6 11 10L27 6M5 17l11 10 11-10"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path stroke-width="3.5" d="M4 12h16M12 4v16"/></symbol>
+<symbol id="i-music" viewBox="0 0 24 24"><path d="M9 17V5l11-2v12M9 9l11-2"/><ellipse cx="6" cy="18" rx="3" ry="2.5" fill="currentColor"/><ellipse cx="17" cy="16" rx="3" ry="2.5" fill="currentColor"/></symbol>
+</defs></svg>
+<div id="game">
+  <canvas id="scene" aria-label="海港屋顶跑酷场景"></canvas>
+  <div id="home" hidden>
+    <header class="bar">
+      <div class="row">
+        <button id="records" class="stat" aria-label="查看纪录"><i data-art="cup"></i><span id="recordVal">0</span></button>
+        <button id="wallet" class="stat" aria-label="小鱼余额，打开补给站"><i data-art="fish"></i><span id="walletVal">0</span><i class="plus" data-icon="plus"></i></button>
+      </div>
+      <div class="row">
+        <button id="homeSound" class="round" data-sound aria-label="声音设置"></button>
+        <button id="help" class="round" aria-label="玩法说明"><i data-icon="help"></i></button>
+        <button class="round" id="full" aria-label="全屏"><i data-icon="full"></i></button>
+      </div>
+    </header>
+    <h1><img id="logo" alt="猫咪跳跃" draggable="false"></h1>
+    <div id="pick" role="group" aria-label="选择猫咪">
+      <button class="cat-choice" id="white" aria-pressed="true">
+        <span class="nameplate"><i data-icon="tick"></i><b>白色长毛猫</b><small>空中三连跳</small></span>
+      </button>
+      <button class="cat-choice" id="silver" aria-pressed="false">
+        <span class="nameplate"><i data-icon="tick"></i><b>银虎斑</b><small>开局带护盾</small></span>
+      </button>
+    </div>
+    <button id="pal" aria-label="选择跟跑伙伴" class="shortcut"><i></i><span>伙伴</span></button>
+    <nav class="launch" aria-label="开始游戏">
+      <button id="mode" aria-label="切换游戏模式"><i id="modeSymbol"></i><b id="modeName">无尽模式</b><i data-icon="switch"></i></button>
+      <div class="startRow">
+        <button id="quests" class="shortcut" aria-label="任务奖励"><i data-art="cup"></i><span>任务</span></button>
+        <button id="start" class="cta"><i data-icon="paw"></i>开始跑酷</button>
+        <button id="shop" class="shortcut" aria-label="补给站"><i data-art="bag"></i><span>补给站</span></button>
+      </div>
+    </nav>
+  </div>
+  <div id="play" hidden>
+    <header class="bar">
+      <div id="stats">
+        <div class="row">
+          <div class="stat score"><i data-art="cup"></i><span id="score">0</span></div>
+          <div class="stat"><i data-art="fish"></i><span id="fish">0</span></div>
+        </div>
+        <div id="distance" class="over">0 米</div>
+        <div id="combo" hidden><b id="multi">×2</b><span id="hits"></span><div><i id="life"></i></div></div>
+      </div>
+      <div class="mid"><div id="zone"></div><div id="timer" hidden></div></div>
+      <div class="row">
+        <button id="playSound" class="round" data-sound aria-label="声音设置"></button>
+        <button id="pause" class="round" aria-label="暂停"><i data-icon="pause"></i></button>
+      </div>
+    </header>
+    <div id="powers">
+      <div id="guard" class="chip" hidden><i data-art="shield"></i><span>护盾</span></div>
+      <div id="magnet" class="chip" hidden><i data-art="magnet"></i><span id="magnetLife"></span></div>
+    </div>
+    <div id="floatText" class="over" aria-live="polite" hidden></div>
+    <div id="tip" hidden></div>
+    <div id="countdown" hidden></div>
+    <div id="controls">
+      <button id="slide" class="action blue" aria-label="滑铲"><i data-icon="slide"></i><b id="slideLabel">滑铲</b><kbd>↓</kbd></button>
+      <button id="boost" aria-label="召唤星鲸">
+        <i data-art="whale"></i>
+        <span class="gauge"><i id="fuel"></i><b id="fuelText">星鲸冲刺</b></span>
+        <kbd>F</kbd>
+      </button>
+      <button id="jump" class="action orange" aria-label="跳跃"><i data-icon="jump"></i><b id="jumpLabel">跳跃</b><kbd>空格</kbd></button>
+    </div>
+  </div>
+  <section id="loading" aria-label="猫咪跳跃加载进度">
+    <div class="load-card">
+      <div class="load-title">猫咪跳跃</div>
+      <div class="load-illustration" aria-hidden="true"></div>
+      <div id="load-track" role="progressbar" aria-label="游戏资源" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div id="load-fill"></div>
+      </div>
+      <div class="load-caption"><span id="load-message" role="status">正在准备海港…</span><span id="load-percent">0%</span></div>
+      <button id="load-retry" type="button" hidden>重新加载</button>
+    </div>
+  </section>
+  <div id="overlay" hidden>
+    <section id="panel" role="dialog" aria-labelledby="heading" aria-modal="true">
+      <div class="paneltop"><h2 id="heading"></h2><button class="round" id="close" aria-label="关闭"><i data-icon="close"></i></button></div>
+      <div id="content"></div>
+    </section>
+  </div>
+  <div id="toast" role="status" hidden></div>
+</div>
+<script type="application/json" id="game-files">{"folder":"","scripts":["runner.js","art.js","scene.js","sound.js","profile.js","game.js"],"home":["title","cats","bay","roof","icons","pals"],"play":["run","jump","skies"],"version":"251479f8bae7ba7265f8665c6960a12c0ec15655","alternative":"./","integrity":{"style.css":"sha384-+qoOm0urBBgcWgZXpxZPwe5TcQRvnqSTtiLoYsvGmdJUHYcYK/cgzm9/RZaCIiwm","runner.js":"sha384-uWlUInnJQxMQ0kbB0F5VyZWUeIAXkBeISoLTGoxhXi5tAF6Vy2fd5iLwqaAM8Td1","art.js":"sha384-nKlBAwSdHBJXWTymsGhrv8g1DgYVlQ9TcKcVG8Cj1Q6P2JFaevHZvSE0R+Tf9M1v","scene.js":"sha384-W85O7Hp5qXFM9CE+x16eEhPITTcbXF8G1yY/kbM4iXBZf7AeRbHrFclzWKeFOKiV","sound.js":"sha384-kkufJGbr4ni18KX21PS8KAWHdfRrRnAuzzPnMLFm4VXnbWoXxsLqO8HGbgczguiS","profile.js":"sha384-KI32qSAIP3CkriOPiXF5kB/Hfq+s0Q7bPoHwlpibZDoE66oOKvm/4oXPCkYKkMB7","game.js":"sha384-gxUBPEz3sjJXfw/Gj8WAiP3qI/YA5aGodQoy3VevgDzBo0YAxvyR2xUp12MMRwGL","art/title.webp":"sha384-tWdor/tIZNqdspCDA0q27Dy7l7GI61q1J+PG8+tJp2ldq0yezk4+HO0xkU4ucb1K","art/cats.webp":"sha384-LV7aKHHEVo+uxpcVE4teHxqoyEOl+DicoH85hWdnQqd0T5C3j5M7K04HkzwOn37f","art/bay.webp":"sha384-oatNe1QH2fMowPXwjwvRch6pyge0MvELcn8wwtgFMj452iH35puUiA5T7cq1etOg","art/roof.webp":"sha384-bkxQtAgl6PsYeHzwE/L6b2G9HitVCmKLP4HGMAdbE3OauyBxHJVx7HT0rHVX7s6n","art/icons.webp":"sha384-V6OrK6uIFOHFu0SFuvymxNnRU3Xjc9rPOvechkNpTOSWrHylA29u/o3J47/mSuzH","art/pals.webp":"sha384-2AVOvnpgn0BHH0HznTSIrlsFMfHwFLxL09Bxj7LC2fa3dkUMETjS0Nt/u2ZBKIR0","art/run.webp":"sha384-XLI8JUif4GJtHH7rCuRaJ+lLUOrpVnY0Oqdo/JFL3aSa1bPcDfblJnpvCdhLepK8","art/jump.webp":"sha384-AstFdKzHjxCnAklYozCijhIZLnoq0Ez+zdkDgcLQ2hg6eaVmnHB5b2gAGjLbmwcu","art/skies.webp":"sha384-2TFt6012KL04yS7tHyiqHlw00OierDNpwqaGnJaeA4Wo87k8yIYh9uS9TQrULrAv"}}</script>
+<script>
+/* Optional, commit-pinned two-origin edition. The main game uses stream.js. */
+function createGameSource(config,{image,notice}){
+  const {version,integrity,folder}=config
+  const cdn=version&&integrity&&typeof Request!=='undefined'&&'integrity' in Request.prototype&&Promise.any&&
+    'https://cdn.jsdelivr.net/gh/alobe/cat-jump@'+version+'/'+folder
+  let failures=0
+  function origin(){
+    if(++failures===1)notice('正在从原站加载…')
+  }
+  // A slow transfer can still win after the origin request has started.
+  // Cancel the loser only after a verified response arrives. The shared
+  // loader offers the single-page edition if both sources stall.
+  async function resource(path,isImage=false,priority='high'){
+    const url=path+'?v='+version
+    const useCDN=cdn&&failures<2
+    const controller=new AbortController()
+    const fetchOne=async src=>{
+      const options={signal:controller.signal,credentials:'omit',priority}
+      if(integrity)options.integrity=integrity[path]
+      const response=await fetch(src,options)
+      if(!response.ok)throw new Error(path+' HTTP '+response.status)
+      if(isImage)return image(await response.blob(),controller.signal)
+      return response.text()
+    }
+    let delay
+    try{
+      if(!useCDN)return await fetchOne(url)
+      const primary=fetchOne(cdn+path)
+      const fallback=new Promise((ok,bad)=>{
+        let started=false
+        function retry(){
+          if(started)return
+          if(controller.signal.aborted)return bad(new Error(path+' 请求已取消'))
+          started=true
+          origin()
+          fetchOne(url).then(ok,bad)
+        }
+        delay=setTimeout(retry,3000)
+        primary.catch(retry)
+      })
+      return await Promise.any([primary,fallback])
+    }finally{
+      clearTimeout(delay)
+      controller.abort()
+    }
+  }
+  return {resource}
+}
+
+/* Shared by both games. The Pages build inlines this bootstrap and its style,
+   so even a blocked CDN has no role in showing the loader or starting fallback. */
+const GameAssets=(()=>{
+  'use strict'
+  const $=id=>document.getElementById(id)
+  const config=JSON.parse($('game-files').textContent)
+  $('game-files').remove()
+  const {folder,scripts,home,play,sizes}=config
+  const panel=$('loading'),message=$('load-message'),button=$('load-retry')
+  const images={}
+  const total=sizes?Object.values(sizes).reduce((a,b)=>a+b,0):1+scripts.length+home.length+play.length
+  let done=0,complete=false,failed=false,queued,enter,warm,slowTimer
+  const initialMessage=message.textContent
+  const playMessage=folder?'正在准备雪道…':'正在准备屋顶赛道…'
+  const notice=text=>{if(!failed)message.textContent=text}
+  // Built pages inline one transport. Source checkouts load local files directly.
+  const source=typeof createGameSource==='function'?createGameSource(config,{image,notice,advance}):null
+  const alternative=config.alternative?document.createElement('a'):null
+  if(alternative){
+    alternative.id='load-alternative'
+    alternative.href=config.alternative
+    alternative.textContent=sizes?'切换到备用版':'切换到单页版'
+    alternative.hidden=true
+    button.after(alternative)
+  }
+
+  // Prioritise the saved course's scenery. The other sky can load in the lobby.
+  if(config.scenes){
+    let stage=0
+    try{stage=JSON.parse(localStorage.getItem(config.profile))?.stage}catch{}
+    const selected=Number.isSafeInteger(stage)?config.scenes[stage]:null
+    if(play.includes(selected)){
+      const i=home.indexOf(config.scenes[0])
+      play[play.indexOf(selected)]=home[i]
+      home[i]=selected
+    }
+  }
+
+  button.onclick=()=>{
+    if(!alternative)return location.reload()
+    const url=new URL(location.href)
+    url.searchParams.set('retry',Date.now().toString(36))
+    location.replace(url.href)
+  }
+  // A broken HTTP connection can leave the document in "loading" forever,
+  // even after the lobby opens. Expose both recovery actions without aborting
+  // a slow download. Return to the lobby on progress unless start was tapped.
+  function watch(){
+    if(!alternative)return
+    clearTimeout(slowTimer)
+    if(!alternative.hidden){
+      button.hidden=alternative.hidden=true
+      const lobby=!$('home').hidden
+      panel.classList.toggle('quiet',lobby&&!queued)
+      message.textContent=lobby?playMessage:initialMessage
+    }
+    slowTimer=setTimeout(()=>{
+      if(failed||complete)return
+      panel.classList.remove('quiet')
+      message.textContent='正在等待网络响应…'
+      button.hidden=alternative.hidden=false
+    },12000)
+  }
+  function advance(path,partial=0){
+    if(failed)return
+    // Count early base64 fragments as they arrive. The remaining bytes
+    // for this file count only once its final fragment has been decoded.
+    if(partial)sizes[path]-=partial
+    done+=partial||(sizes?sizes[path]:1)
+    const pct=Math.floor(done/total*100)
+    $('load-track').setAttribute('aria-valuenow',pct)
+    $('load-fill').style.width=pct+'%'
+    $('load-percent').textContent=pct+'%'
+    watch()
+  }
+  function fail(error){
+    failed=true
+    clearTimeout(slowTimer)
+    console.error('游戏资源加载失败',error)
+    panel.classList.remove('quiet')
+    panel.hidden=false
+    $('home').inert=true
+    message.textContent=error.message==='图片解码失败'?'图片读取失败，请重试':
+      error.truncated?'页面接收中断，请重试':
+      done===total?'游戏启动失败，请重试':'加载未完成，请重试'
+    button.hidden=false
+    if(alternative)alternative.hidden=false
+    button.focus({preventScroll:true})
+  }
+
+  // Keep the winning image URL for canvas, SVG and DOM use. Reusing one blob
+  // prevents a second network request and keeps the game canvas origin-clean.
+  async function image(source,signal){
+    const img=new Image()
+    const url=typeof source==='string'?source:URL.createObjectURL(source)
+    try{
+      await new Promise((ok,bad)=>{
+        img.onload=ok
+        img.onerror=()=>bad(new Error('图片解码失败'))
+        img.src=url
+      })
+      if(img.decode)await img.decode().catch(()=>{})
+      if(signal?.aborted)throw new Error('图片请求已取消')
+      return img
+    }catch(e){
+      if(url.startsWith('blob:'))URL.revokeObjectURL(url)
+      throw e
+    }
+  }
+
+  async function artwork(keys){
+    await Promise.all(keys.map(async key=>{
+      const path='art/'+key+'.webp'
+      images[key]=source?await source.resource(path,true,keys===home?'high':'auto'):await image(path)
+      advance(path)
+    }))
+  }
+  function direct(path,css){
+    // A source checkout can also be opened via file: without a web server.
+    return new Promise((ok,bad)=>{
+      const el=document.createElement(css?'link':'script')
+      el.onload=()=>{advance(path);ok()}
+      el.onerror=()=>bad(new Error(path))
+      if(css){el.rel='stylesheet';el.href=path}
+      else el.src=path
+      document.head.append(el)
+    })
+  }
+  async function start(){
+    illustrate()
+    watch()
+    const lobby=artwork(home)
+    if(!source){
+      await Promise.all([lobby,direct('style.css',true)])
+      for(const path of scripts)await direct(path,false)
+    }else{
+      const downloads=['style.css',...scripts].map(async path=>{
+        const content=await source.resource(path)
+        advance(path)
+        return content
+      })
+      const [code]=await Promise.all([Promise.all(downloads),lobby])
+      const css=document.createElement('style')
+      css.textContent=code[0]
+      document.head.append(css)
+      for(let i=0;i<scripts.length;i++){
+        const tag=document.createElement('script')
+        tag.textContent=code[i+1]+'\n//# sourceURL='+folder+scripts[i]
+        document.head.append(tag)
+      }
+    }
+    enter()
+    message.textContent=playMessage
+    panel.classList.add('quiet')
+    await artwork(play)
+    if(warm)await warm()
+    clearTimeout(slowTimer)
+    complete=true
+    panel.hidden=true
+    if(queued){
+      $('home').inert=false
+      queued()
+    }
+  }
+  function register(lobby,prepare){
+    enter=lobby
+    warm=prepare
+  }
+  // Preserve the first tap if the player starts before the last sprites load.
+  function wait(action){
+    if(complete)return false
+    if(!queued){
+      queued=action
+      $('home').inert=true
+      panel.classList.remove('quiet')
+    }
+    return true
+  }
+
+  // No external files are needed for the two cats on the loading screen.
+  function kitten(tabby){
+    const fur=tabby?'#a6b5c5':'#fff',eye=tabby?'#ffbe25':'#3bb8f1'
+    return `<g transform="translate(${tabby?191:80},58)">
+      <g class="load-kitten ${tabby?'load-tabby':''}" stroke="#103960" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">
+        <path fill="${tabby?'#02c8b4':'#ff4f36'}" d="M-30 24Q-47 33-43 48H43Q46 33 29 24Z"/>
+        <path fill="${fur}" d="M-43 -7Q-49 -30-43 -46Q-27 -44-15 -30Q0 -34 15 -30Q27 -44 43 -46Q49 -30 43 -7Q60 35 0 37Q-60 35-43 -7Z"/>
+        <path fill="#ffa7a7" stroke="none" d="M-38 -37Q-41 -28-38 -17L-24 -27ZM38 -37Q41 -28 38 -17L24 -27Z"/>
+        ${tabby?'<path fill="#435669" stroke="none" d="M-18 -29L-8 -11L-11 -31L-6 -31L0 -12L6 -31L11 -31L8 -11L18 -29Q0 -33-18 -29M-44 -4L-29 1L-45 5L-43 11L-30 10L-40 18Q-48 10-44 -4M44 -4L29 1L45 5L43 11L30 10L40 18Q48 10 44 -4"/><ellipse cy="18" rx="20" ry="14" fill="#fff7ed" stroke="none"/>':''}
+        <g fill="${eye}"><circle cx="-19" cy="1" r="10"/><circle cx="19" cy="1" r="10"/></g>
+        <g fill="#132f52" stroke="none"><ellipse cx="-18" cy="0" rx="6" ry="8"/><ellipse cx="18" cy="0" rx="6" ry="8"/></g>
+        <g fill="#fff" stroke="none"><circle cx="-20" cy="-4" r="3"/><circle cx="16" cy="-4" r="3"/></g>
+        <path d="M-4 12Q0 9 4 12L0 16Z" fill="#ff95a3" stroke-width="1.8"/>
+        <path fill="none" stroke-width="2.4" d="M0 16Q-5 23-9 17M0 16Q5 23 9 17M-30 16L-53 13M-30 20L-51 25M30 16L53 13M30 20L51 25"/>
+      </g>
+      <g fill="${fur}" stroke="#103960" stroke-linecap="round" stroke-width="3">
+        <rect x="-38" y="34" width="26" height="19" rx="9"/><rect x="12" y="34" width="26" height="19" rx="9"/>
+        <path opacity=".52" stroke-width="2" d="M-29 47V52M-22 47V52M22 47V52M29 47V52"/>
+      </g>
+    </g>`
+  }
+  function illustrate(){
+    const hills=folder?
+      '<path d="M0 190L152 58 256 157 350 95 520 243 657 158 728 201 877 39 1000 148V320H0Z" opacity=".35"/><path d="M0 125L95 42 224 152 288 117 437 244 586 278 783 114 836 165 927 70 1000 156V320H0Z" opacity=".6"/>':
+      '<path d="M0 129H45V82H72V112H112V74H148V95H183V209H277V167H323V223H463V196H518V238H707V182H778V145H805V87H849V126H899V76H967V120H1000V320H0Z" opacity=".28"/><path d="M0 88L105 149V206H185V175L237 130 288 175V231H361L452 286H646V258H772V157L840 104 904 157V182H952V124L1000 84V320H0Z" opacity=".53"/>'
+    panel.insertAdjacentHTML('afterbegin',`<svg class="load-land" viewBox="0 0 1000 320" preserveAspectRatio="none" fill="currentColor" aria-hidden="true">
+      ${hills}<path d="M0 178Q335 319 552 276T1000 171V320H0Z" opacity=".75"/>
+      <path d="M0 282Q172 237 504 290T1000 260V320H0Z"/>
+    </svg>`)
+    panel.querySelector('.load-illustration').innerHTML=`<svg viewBox="0 0 272 104">
+      <path class="load-stars" fill="#fff7c2" d="M15 16L18 25L26 28L18 31L15 40L12 31L4 28L12 25ZM252 3L255 12L264 15L255 18L252 27L249 18L240 15L249 12ZM136 28L138 34L144 36L138 38L136 44L134 38L128 36L134 34Z"/>
+      ${kitten(false)}${kitten(true)}
+    </svg>`
+  }
+  const ready=Promise.resolve().then(start)
+  ready.catch(fail)
+  return {images,ready,register,wait,offline:!!config.offline,receive:source?.receive,profile:config.profile}
+})()
+
+</script>
+
+</body>
+</html>
